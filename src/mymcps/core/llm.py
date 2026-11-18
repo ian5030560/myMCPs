@@ -110,6 +110,8 @@ class LLMClient:
         text = completion_text(response)
         if text is None:
             raise ProviderError(f"{model.model} returned no answer.")
+        if model.vendor == "gemini":
+            text = _GEMINI_THOUGHT.sub("", text, count=1)
         return text
 
     async def generate_image(self, model: ResolvedModel, prompt: str,
@@ -185,6 +187,12 @@ class LLMClient:
             error.permanent = bool(_HARD_LIMIT.search(text))
         return error
 
+
+# Gemini's answer text sometimes starts with the literal word "thought" glued to the first word
+# ("thoughtThe first sentence…"), in a single part that is not marked as a thought: the API
+# itself sends it (audio-manual-findings 06). Only that glued form is removed, so an answer that
+# really begins with "thought" ("thought experiments…", "thoughtful") is left alone.
+_GEMINI_THOUGHT = re.compile(r"^thought(?=[A-Z0-9*\[(\"'#_])")
 
 # A limit that a wait does not lift: OpenAI's "insufficient_quota" (no credit, "check your plan
 # and billing details") and Gemini's per-day quotas ("...PerDay...").

@@ -183,6 +183,25 @@ async def test_complete_returns_the_stripped_text(llm, fake_litellm):
     assert await llm.complete(m, []) == ""
 
 
+@pytest.mark.parametrize("answer, expected", [
+    ("thoughtThe first sentence starts at 00:00.", "The first sentence starts at 00:00."),
+    ("thought**Bold** start", "**Bold** start"),
+    ("thought[00:00] starts", "[00:00] starts"),
+    ("thought experiments are fun", "thought experiments are fun"),
+    ("thoughtful answer", "thoughtful answer"),
+    ("I thoughtThe", "I thoughtThe"),
+    ("thought", "thought"),
+])
+async def test_geminis_glued_thought_prefix_is_removed(llm, fake_litellm, answer, expected):
+    fake_litellm.response = completion_response(answer)
+    assert await llm.complete(resolved(llm, "gemini/gemini-3.8-flash"), []) == expected
+
+
+async def test_the_thought_prefix_is_only_removed_for_gemini(llm, fake_litellm):
+    fake_litellm.response = completion_response("thoughtThe")
+    assert await llm.complete(resolved(llm, "openai/gpt-4o-audio-preview"), []) == "thoughtThe"
+
+
 async def test_complete_without_a_choice_is_a_provider_error(llm, fake_litellm):
     m = resolved(llm, "gemini/gemini-2.5-flash")
     for bad in ({"choices": []}, {}, None):
