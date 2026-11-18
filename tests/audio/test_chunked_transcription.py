@@ -183,6 +183,20 @@ async def test_a_bad_key_stops_at_the_first_chunk(
     assert len(fake_litellm.calls) == 1
 
 
+async def test_a_chunk_without_times_later_on_is_marked_and_the_rest_is_kept(
+        server, fake_litellm, long_audio, small_requests):
+    fake_litellm.queue = [
+        transcription_response("One", [{"start": 0.0, "text": "One"}]),
+        transcription_response("plain text only"),
+        transcription_response("Three", [{"start": 0.5, "text": "Three"}])]
+    result = await transcribe(server, path=str(long_audio), timestamps=True)
+    assert not result.is_error
+    lines = text_of(result).splitlines()
+    assert lines[0] == "[00:00:00] One" and lines[2] == "[00:00:18] Three"
+    assert lines[1].startswith("[00:00:09] [not transcribed 00:00:09-00:00:17:")
+    assert "no timestamps" in lines[1]
+
+
 async def test_a_model_without_times_stops_at_the_first_chunk(
         server, fake_litellm, long_audio, small_requests):
     fake_litellm.queue = [transcription_response("plain text only")]
@@ -250,6 +264,18 @@ async def test_a_chunk_that_stays_limited_keeps_what_is_done_and_marks_the_rest(
     assert rest.startswith("[not transcribed 00:00:17-00:00:25: not sent")
     assert len(pauses) == 5                             # five waits, six tries, then it gives up
     assert len(fake_litellm.transcriptions) == 1 + 6    # nothing is sent after that
+
+
+async def test_a_limit_that_a_wait_does_not_lift_is_not_waited_out(
+        server, fake_litellm, long_audio, small_requests, pauses):
+    fake_litellm.queue = [transcription_response("One"),
+                          limited("You exceeded your current quota, check your billing details")]
+    result = await transcribe(server, path=str(long_audio))
+    assert not result.is_error
+    first, marker, rest = text_of(result).splitlines()
+    assert first == "One" and "billing" in marker and rest.startswith("[not transcribed")
+    assert pauses == []                                 # no wait at all
+    assert len(fake_litellm.transcriptions) == 2        # and nothing was sent after it
 
 
 async def test_limited_from_the_start_is_an_error(

@@ -182,11 +182,19 @@ class LLMClient:
         error = err_cls(f"{model.model}: {text} ({hint})")
         if isinstance(error, RateLimitError):
             error.retry_after = _retry_after(exc, text)
+            error.permanent = bool(_HARD_LIMIT.search(text))
         return error
 
 
-_RETRY_HINT = re.compile(r"retry(?:ing)?\s+(?:in|after)\s+(\d+(?:\.\d+)?)\s*(ms|s|sec|seconds?)?",
-                         re.I)
+# A limit that a wait does not lift: OpenAI's "insufficient_quota" (no credit, "check your plan
+# and billing details") and Gemini's per-day quotas ("...PerDay...").
+_HARD_LIMIT = re.compile(r"insufficient_quota|billing|per[\s_-]?day|daily", re.I)
+
+_UNIT = r"ms|hours?|h|minutes?|min|m|seconds?|sec|s"
+_RETRY_HINT = re.compile(
+    rf"retry(?:ing)?\s+(?:in|after)\s+((?:\d+(?:\.\d+)?\s*(?:(?:{_UNIT})(?![a-z]))?\s*)+)", re.I)
+_AMOUNT = re.compile(rf"(\d+(?:\.\d+)?)\s*(?:({_UNIT})(?![a-z]))?", re.I)
+_SECONDS_PER = {"ms": 0.001, "h": 3600.0, "m": 60.0, "s": 1.0}
 
 
 def _retry_after(exc: Exception, text: str) -> float | None:
@@ -201,8 +209,13 @@ def _retry_after(exc: Exception, text: str) -> float | None:
     found = _RETRY_HINT.search(text)
     if not found:
         return None
-    seconds = float(found.group(1))
-    return seconds / 1000 if (found.group(2) or "").lower() == "ms" else seconds
+    # "51s", "1.5 seconds", "1500ms", "2 minutes", "1m30s": every amount counts, a bare number is
+    # seconds.
+    total = 0.0
+    for number, unit in _AMOUNT.findall(found.group(1)):
+        key = "ms" if unit.lower() == "ms" else (unit[:1].lower() or "s")
+        total += float(number) * _SECONDS_PER[key]
+    return total
 
 
 def _short(exc: Exception, limit: int = 500) -> str:

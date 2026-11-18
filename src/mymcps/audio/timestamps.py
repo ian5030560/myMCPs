@@ -10,8 +10,10 @@ from collections.abc import Iterable
 
 from mymcps.core.responses import Segment, Word
 
-# [mm:ss] or [hh:mm:ss], as a model writes it when asked to cite moments.
-_CITED = re.compile(r"\[(\d{1,3}):(\d{2})(?::(\d{2}))?\]")
+# [mm:ss] or [hh:mm:ss], as a model writes it when asked to cite moments; also a range inside one
+# pair of brackets, [mm:ss-mm:ss] (hyphen, en or em dash, or "to").
+_TIME = r"(\d{1,3}):(\d{2})(?::(\d{2}))?"
+_CITED = re.compile(rf"\[{_TIME}(?:(\s*(?:-|–|—|to)\s*){_TIME})?\]")
 
 
 def format_time(seconds: float) -> str:
@@ -76,12 +78,17 @@ def shift_cited_times(text: str, offset: float) -> tuple[str, int]:
     A model hears only the part that was sent, so the times it cites count from that part's
     start. Returns the new text and how many times were found.
     """
-    def shifted(match: re.Match) -> str:
-        first, second, third = match.groups()
+    def moved(first: str, second: str, third: str | None) -> str:
         if third is None:
             seconds = int(first) * 60 + int(second)
         else:
             seconds = int(first) * 3600 + int(second) * 60 + int(third)
-        return f"[{format_time(offset + seconds)}]"
+        return format_time(offset + seconds)
+
+    def shifted(match: re.Match) -> str:
+        a, b, c, joint, d, e, f = match.groups()
+        if joint is None:
+            return f"[{moved(a, b, c)}]"
+        return f"[{moved(a, b, c)}{joint}{moved(d, e, f)}]"
 
     return _CITED.subn(shifted, text)

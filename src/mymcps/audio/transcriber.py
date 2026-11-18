@@ -16,7 +16,6 @@ from mymcps.core.abilities import TRANSCRIPTION
 from mymcps.core.context import AppContext
 from mymcps.core.errors import (
     FFmpegError,
-    ModelError,
     ProviderError,
     RateLimitError,
     UnsupportedCapabilityError,
@@ -126,8 +125,8 @@ class Transcriber:
                 with chunk.path.open("rb") as handle:
                     return await self._ctx.llm.transcribe(resolved, handle, **kw)
             except RateLimitError as exc:
-                if attempt == RATE_LIMIT_RETRIES:
-                    raise
+                if exc.permanent or attempt == RATE_LIMIT_RETRIES:
+                    raise           # a daily quota or an empty account is not waited out
                 wait = min(exc.retry_after or DEFAULT_WAIT, MAX_WAIT) + 1
                 log.warning("Rate limited; sending the same chunk again in %.0f s (%d of %d)",
                             wait, attempt + 1, RATE_LIMIT_RETRIES)
@@ -137,7 +136,7 @@ class Transcriber:
                    timestamps: bool) -> list[Segment]:
         """The transcript of every chunk, in order; a segment starts in the prepared audio."""
         parts: list[Segment] = []
-        failures: list[ModelError] = []
+        failures: list[Exception] = []
         answered = 0
         for index, chunk in enumerate(chunks):
             try:
@@ -158,8 +157,18 @@ class Transcriber:
                 parts.extend(_hole(rest, audio.offset, "not sent after the rate limit above")
                              for rest in chunks[index + 1:])
                 break
+            try:
+                segments = _segments_of(response, chunk.start, timestamps, resolved.model)
+            except UnsupportedCapabilityError as exc:
+                # A model that gives no times at the first chunk never will, so that stops here;
+                # later on, what the earlier chunks gave is kept and this one is marked.
+                if len(chunks) == 1 or not answered:
+                    raise
+                failures.append(exc)
+                parts.append(_hole(chunk, audio.offset, "the answer had no timestamps"))
+                continue
             answered += 1
-            parts.extend(_segments_of(response, chunk.start, timestamps, resolved.model))
+            parts.extend(segments)
         if not answered and len(chunks) > 1:
             raise failures[0]           # nothing was transcribed at all
         return parts

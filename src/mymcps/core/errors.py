@@ -50,9 +50,13 @@ class ModelNotFoundError(ModelError):
 
 
 class RateLimitError(ModelError):
-    """The provider refused the request for now. ``retry_after`` is the wait it asked for."""
+    """The provider refused the request for now. ``retry_after`` is the wait it asked for.
+
+    ``permanent`` is set when the text says a wait will not help (a daily quota, no credit left).
+    """
 
     retry_after: float | None = None
+    permanent: bool = False
 
 
 class ProviderError(ModelError):

@@ -90,6 +90,14 @@ async def test_cited_times_are_moved_onto_the_original_recording(server, fake_li
     assert text_of(result) == "Starts at [00:00:05], ends at [00:01:08]."
 
 
+async def test_a_cited_range_is_moved_at_both_ends(server, fake_litellm, tone):
+    fake_litellm.response = completion_response(
+        "Talks [00:02-00:05], then [01:00 – 01:10] and [00:07 to 00:09].")
+    result = await listen(server, path=str(tone), prompt="?", start="00:03", timestamps=True)
+    assert text_of(result) == (
+        "Talks [00:00:05-00:00:08], then [00:01:03 – 00:01:13] and [00:00:10 to 00:00:12].")
+
+
 async def test_times_are_left_alone_without_the_option(server, fake_litellm, tone):
     fake_litellm.response = completion_response("See [00:02].")
     result = await listen(server, path=str(tone), prompt="?", start=3)

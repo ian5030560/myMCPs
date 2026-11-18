@@ -82,6 +82,12 @@ async def test_rate_limit_and_unknown_errors(llm, fake_litellm):
     ("Rate limit exceeded. Please retry in 51s or upgrade", 51.0),
     ("quota used up, retry after 2.5 seconds", 2.5),
     ("slow down, retrying in 1500ms", 1.5),
+    ("quota used up, retry in 2 minutes", 120.0),
+    ("Please retry in 1m30s.", 90.0),
+    ("Please retry in 1 min 5 s", 65.0),
+    ("retry in 1 hour", 3600.0),
+    ("retry after 12", 12.0),
+    ("retry in 5 more tries", 5.0),
     ("slow down", None),
 ])
 async def test_a_rate_limit_carries_the_wait_the_provider_asked_for(
@@ -90,6 +96,21 @@ async def test_a_rate_limit_carries_the_wait_the_provider_asked_for(
     with pytest.raises(RateLimitError) as err:
         await llm.complete(resolved(llm), [])
     assert err.value.retry_after == expected
+
+
+@pytest.mark.parametrize("message, permanent", [
+    ("You exceeded your current quota, please check your plan and billing details", True),
+    ("Error code: 429 - {'error': {'code': 'insufficient_quota'}}", True),
+    ("Quota exceeded for GenerateRequestsPerDayPerProjectPerModel-FreeTier", True),
+    ("Rate limit reached for tokens per min (TPM). Please retry in 7s", False),
+    ("Quota exceeded for metric ...PerMinute... retry in 51s", False),
+])
+async def test_a_limit_a_wait_does_not_lift_is_marked_permanent(
+        llm, fake_litellm, message, permanent):
+    fake_litellm.raises = RateLimitError_(message)
+    with pytest.raises(RateLimitError) as err:
+        await llm.complete(resolved(llm), [])
+    assert err.value.permanent is permanent
 
 
 async def test_the_retry_after_header_wins_over_the_text(llm, fake_litellm):
