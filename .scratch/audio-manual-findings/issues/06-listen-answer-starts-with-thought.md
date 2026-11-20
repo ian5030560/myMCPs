@@ -29,7 +29,10 @@
 - 驗證：真實 Gemini 連續呼叫 `listen_audio` 20 次，原始回覆有 3 次以 `thought` 開頭，工具回傳的答案 0 次。
 - 單元測試：`tests/core/test_llm.py`（去掉黏著的前綴、保留正常的開頭、只對 Gemini）。
 
+## 轉錄不受影響
+
+`transcribe_audio` 的轉錄模型（`gemini/gemini-3.5-transcribe`）走另一條路（`atranscription`），沒有這個問題：對 `speech-en.mp3` 呼叫 30 次（20 次不開 `timestamps`、10 次開），模型的原始回覆與工具輸出都沒有以 `thought` 開頭，所以清除只放在 `complete`。
+
 ## 未驗證
 
-- `transcribe_audio` 的轉錄模型走另一條路，沒有觀察到同樣的前綴（先前兩次 91 分鐘的轉錄，輸出都不是以 `thought` 開頭），但沒有針對它多次呼叫確認。
 - 若 Gemini 之後改成別的標記，這條規則不會處理；觀察到再說。
