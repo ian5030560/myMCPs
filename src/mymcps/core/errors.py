@@ -63,6 +63,10 @@ class ProviderError(ModelError):
     pass
 
 
+class ContextTooLongError(ModelError):
+    """The provider found the input too long for one request (its own words are kept)."""
+
+
 class PurposeNotConfiguredError(MediaToolError):
     """A tool needs a model for a purpose the user has not configured."""
 

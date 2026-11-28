@@ -6,7 +6,7 @@ import pytest
 
 from conftest import completion_response, image_response, transcription_response
 from mymcps.core.config import ModelSpec, ProviderSpec, Settings
-from mymcps.core.errors import AuthError, ProviderError, RateLimitError
+from mymcps.core.errors import AuthError, ContextTooLongError, ProviderError, RateLimitError
 from mymcps.core.models import ModelRegistry
 from mymcps.core.responses import FileState, GeneratedImage, Segment, Transcription, Word
 from mymcps.core.spec import Purpose, ServerSpec
@@ -53,6 +53,31 @@ class RateLimitError_(Exception):
 
 
 RateLimitError_.__name__ = "RateLimitError"
+
+
+class BadRequestError(Exception):
+    pass
+
+
+class ContextWindowExceededError(BadRequestError):
+    pass
+
+
+async def test_a_context_window_error_is_kept_apart_with_the_providers_own_words(
+        llm, fake_litellm):
+    fake_litellm.raises = ContextWindowExceededError(
+        "The input token count exceeds the maximum number of tokens allowed (1048576); "
+        "input token count: 1073998.")
+    with pytest.raises(ContextTooLongError, match="input token count: 1073998") as err:
+        await llm.complete(resolved(llm, "gemini/gemini-2.5-flash"), [])
+    assert "gemini/gemini-2.5-flash" in str(err.value)
+
+
+async def test_any_other_bad_request_stays_a_provider_error(llm, fake_litellm):
+    fake_litellm.raises = BadRequestError("invalid argument")
+    with pytest.raises(ProviderError) as err:
+        await llm.complete(resolved(llm, "gemini/gemini-2.5-flash"), [])
+    assert not isinstance(err.value, ContextTooLongError)
 
 
 async def test_auth_error_names_env_var(llm, fake_litellm):

@@ -10,15 +10,17 @@ from collections.abc import AsyncIterator
 
 from mymcps.core.abilities import CHAT, VIDEO_INPUT
 from mymcps.core.context import AppContext
-from mymcps.core.errors import InputError, ProviderError, UnsupportedCapabilityError
-from mymcps.core.timing import shift_cited_times
+from mymcps.core.errors import (
+    ContextTooLongError,
+    InputError,
+    ProviderError,
+    UnsupportedCapabilityError,
+)
+from mymcps.core.timing import cite_request, move_cited_times
 
 from .limits import VendorLimits, limits_for
-from .prepare import PreparedVideo, prepared
+from .prepare import TOO_LONG_ADVICE, PreparedVideo, prepared
 from .upload import uploaded
-
-_CITE = ("\n\nWhere it helps, cite moments in the video as [hh:mm:ss], counted from the start "
-         "of this video.")
 
 
 class Watcher:
@@ -36,21 +38,21 @@ class Watcher:
         limits = limits_for(resolved.vendor)
         async with prepared(self._ctx, source, start, end, inline_bytes=limits.inline_bytes,
                             max_seconds=limits.max_seconds) as video:
-            question = prompt + (_CITE if timestamps else "")
+            question = prompt + (cite_request("video") if timestamps else "")
             async with self._video_part(resolved, video, limits) as part:
-                reply = await self._ctx.llm.complete(resolved, [{"role": "user", "content": [
-                    {"type": "text", "text": question}, part]}])
+                try:
+                    reply = await self._ctx.llm.complete(resolved, [{"role": "user", "content": [
+                        {"type": "text", "text": question}, part]}])
+                except ContextTooLongError as exc:
+                    # How long is too long depends on the model and on what is in the video, so the
+                    # provider's own message is kept and the way forward added after it.
+                    raise ContextTooLongError(f"{exc} {TOO_LONG_ADVICE}") from exc
             offset = video.offset
         if not reply:
             raise ProviderError(f"{resolved.model} returned an empty answer.")
         if not timestamps:
             return reply
-        answer, found = shift_cited_times(reply, offset)
-        if not found:
-            raise UnsupportedCapabilityError(
-                f"{resolved.model} gave no timestamps in its answer. Call again without "
-                "`timestamps`, or ask for the moments in the `prompt`.")
-        return answer
+        return move_cited_times(reply, offset, resolved.model)
 
     @contextlib.asynccontextmanager
     async def _video_part(self, resolved, video: PreparedVideo,

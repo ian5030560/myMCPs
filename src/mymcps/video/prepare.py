@@ -63,16 +63,21 @@ def check_range(info: MediaInfo, start, end) -> tuple[float, float]:
     return first, last
 
 
+# What to do about a video that is too long for one request, whoever found out: this server
+# (a vendor with a fixed cap) or the provider (whose own words come first).
+TOO_LONG_ADVICE = (
+    "`watch_video` never splits a video, because only you know whether your question survives "
+    "being split. Either (1) look at it part by part with `start` and `end`, carrying your "
+    "notes so far into the next `prompt`, or (2) look at frames yourself with `extract_frames`.")
+
+
 class VideoTooLong(InputError):
     """The range asked for is longer than one request takes; it comes with the way forward."""
 
     def __init__(self, seconds: float, limit: float):
         super().__init__(
             f"The video is {_length(seconds)} long, over the {_length(limit)} one request takes. "
-            "`watch_video` never splits a video, because only you know whether your question "
-            "survives being split. Either (1) look at it part by part with `start` and `end`, "
-            "carrying your notes so far into the next `prompt`, or (2) look at frames yourself "
-            "with `extract_frames`.")
+            + TOO_LONG_ADVICE)
 
 
 def _length(seconds: float) -> str:

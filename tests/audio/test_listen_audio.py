@@ -104,11 +104,32 @@ async def test_times_are_left_alone_without_the_option(server, fake_litellm, ton
     assert text_of(result) == "See [00:02]."
 
 
-async def test_an_answer_without_times_is_an_error_when_they_were_requested(
+async def test_the_request_insists_on_square_brackets_and_all_three_parts(
         server, fake_litellm, tone):
-    fake_litellm.response = completion_response("A tone, no times.")
+    fake_litellm.response = completion_response("At [00:00:02] a tone.")
+    await listen(server, path=str(tone), prompt="Describe", timestamps=True)
+    asked = sent_parts(fake_litellm)[0]["text"]
+    assert "inside square brackets as [hh:mm:ss]" in asked and "recording" in asked
+    assert "all three parts" in asked and "never write a bare time" in asked
+
+
+async def test_an_answer_without_marks_is_still_returned_when_start_is_not_given(
+        server, fake_litellm, tone):
+    fake_litellm.response = completion_response("A tone from 00:00 to 00:02.")
     result = await listen(server, path=str(tone), prompt="?", timestamps=True)
-    assert result.is_error and "no timestamps" in text_of(result)
+    assert not result.is_error and text_of(result) == "A tone from 00:00 to 00:02."
+
+
+async def test_an_answer_without_marks_says_what_to_add_when_start_was_given(
+        server, fake_litellm, tone, caplog):
+    fake_litellm.response = completion_response("A tone from 00:00 to 00:02.")
+    with caplog.at_level("WARNING"):
+        result = await listen(server, path=str(tone), prompt="?", start="00:03",
+                              timestamps=True)
+    message = text_of(result)
+    assert not result.is_error and message.startswith("A tone from 00:00 to 00:02.")
+    assert "were not moved by `start`" in message and "add 3 s (00:00:03)" in message
+    assert "wrote no [hh:mm:ss] marks" in caplog.text
 
 
 # ── everything that can be wrong fails before the model is called ────────────────────────

@@ -60,7 +60,8 @@ class AudioServer(BaseMediaServer):
                 start: Where to begin (seconds, mm:ss or hh:mm:ss). Defaults to the beginning.
                 end: Where to stop. Defaults to the end.
                 timestamps: Ask the model to cite moments as [hh:mm:ss], counted from the start
-                    of the original recording. Fails if the answer contains none.
+                    of the original recording. An answer with no such marks is still returned; with
+                    `start` it ends with a note saying how many seconds to add.
                 model: Model alias or LiteLLM string. Defaults to the configured `listen_model`.
             """
             return await listener.listen(path, prompt, start=start, end=end,

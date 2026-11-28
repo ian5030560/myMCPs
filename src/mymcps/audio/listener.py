@@ -15,15 +15,13 @@ from mymcps.core.errors import (
     ProviderError,
     UnsupportedCapabilityError,
 )
-from mymcps.core.timing import shift_cited_times
+from mymcps.core.timing import cite_request, move_cited_times
 
 from .limits import VendorLimits, limits_for
 from .prepare import PreparedAudio, RecordingTooLong, prepare
 
 log = logging.getLogger(__name__)
 
-_CITE = ("\n\nWhere it helps, cite moments in the audio as [hh:mm:ss], counted from the start "
-         "of this audio.")
 _MIME = "audio/mpeg"
 _TOO_LONG = (
     "The recording is {hours:.1f} hours, over the {limit:.1f} hours {vendor} takes in one "
@@ -49,7 +47,7 @@ class Listener:
         try:
             async with prepare(self._ctx, source, start, end,
                                max_seconds=limits.max_seconds) as audio:
-                question = prompt + (_CITE if timestamps else "")
+                question = prompt + (cite_request("recording") if timestamps else "")
                 async with self._audio_part(resolved, audio, limits) as part:
                     reply = await self._ctx.llm.complete(resolved, [{"role": "user", "content": [
                         {"type": "text", "text": question}, part]}])
@@ -59,12 +57,7 @@ class Listener:
         answer = _answer(reply, resolved.model)
         if not timestamps:
             return answer
-        answer, found = shift_cited_times(answer, audio.offset)
-        if not found:
-            raise UnsupportedCapabilityError(
-                f"{resolved.model} gave no timestamps in its answer. Call again without "
-                "`timestamps`, or ask for the moments in the `prompt`.")
-        return answer
+        return move_cited_times(answer, audio.offset, resolved.model)
 
     @contextlib.asynccontextmanager
     async def _audio_part(self, resolved, audio: PreparedAudio,

@@ -6,10 +6,13 @@ A time always counts from the start of the original recording, also when ``start
 
 from __future__ import annotations
 
+import logging
 import re
 
 from .errors import FFmpegError, InputError
 from .ffmpeg import FFmpeg
+
+log = logging.getLogger(__name__)
 
 # [mm:ss] or [hh:mm:ss], as a model writes it when asked to cite moments; also a range inside one
 # pair of brackets, [mm:ss-mm:ss] (hyphen, en or em dash, or "to").
@@ -55,3 +58,34 @@ def shift_cited_times(text: str, offset: float) -> tuple[str, int]:
         return f"[{moved(a, b, c)}{joint}{moved(d, e, f)}]"
 
     return _CITED.subn(shifted, text)
+
+
+def cite_request(noun: str) -> str:
+    """The sentence added to a question when moments are wanted, for a "video" or "recording".
+
+    The wording is what keeps a model writing ``[hh:mm:ss]``: a shorter request ("cite moments
+    as [hh:mm:ss]") was followed in 2 of 38 answers and ignored altogether in 7
+    (video-manual-findings 01).
+    """
+    return (f"\n\nWhen you mention a moment in the {noun}, write it inside square brackets as "
+            f"[hh:mm:ss], for example [00:01:23], counted from the start of this {noun}. Always "
+            "use the square brackets and all three parts, even for a short "
+            f"{noun}; never write a bare time such as 00:05 or 0:05.")
+
+
+def move_cited_times(text: str, offset: float, model: str) -> str:
+    """``text`` with its cited times moved onto the original recording by ``offset`` seconds.
+
+    An answer with no marks is still returned, because the provider has been paid for it and its
+    times may well be right. When ``offset`` is not zero they are not, so the answer says what to
+    add instead; rewriting bare times such as "10:30" would change numbers that are not times
+    in the recording.
+    """
+    moved, found = shift_cited_times(text, offset)
+    if found or not offset:
+        return moved
+    log.warning("%s wrote no [hh:mm:ss] marks in its answer, so its times were not moved by "
+                "start (%s s)", model, f"{offset:g}")
+    return (f"{text}\n\nNote: the model wrote no [hh:mm:ss] marks, so the times in this answer "
+            f"were not moved by `start`; add {offset:g} s ({format_time(offset)}) to any time it "
+            "mentions.")

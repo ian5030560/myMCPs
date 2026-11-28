@@ -10,7 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 MB = 1_000_000
-HOUR = 3600.0
 
 
 @dataclass(frozen=True)
@@ -22,12 +21,16 @@ class VendorLimits:
 
 
 # Gemini: 20 MB is the size Google advises for inline data (the hard limit is 100 MB for a whole
-# request), the Files API takes 2 GB per file, and one prompt covers about 3 hours of video at the
-# default resolution. These come from the vendor's documentation; the manual checklist confirms
-# them against the real service.
+# request) and the Files API takes 2 GB per file. These come from the vendor's documentation; the
+# manual checklist confirms them against the real service.
+#
+# There is no ``max_seconds`` for Gemini on purpose: how many hours fit in one request depends on
+# the model (tokens per second of video differ between generations) and on what is in the video,
+# so any number is wrong for some model. In a real run 2.9 hours was refused and 2.81 accepted
+# (video-manual-findings 02). The provider says when a video is too long and the watcher adds the
+# way forward to its words.
 LIMITS: dict[str, VendorLimits] = {
-    "gemini": VendorLimits(inline_bytes=20 * MB, files_api=True, max_bytes=2_000 * MB,
-                           max_seconds=3 * HOUR),
+    "gemini": VendorLimits(inline_bytes=20 * MB, files_api=True, max_bytes=2_000 * MB),
 }
 
 

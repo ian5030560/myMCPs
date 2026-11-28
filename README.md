@@ -73,7 +73,8 @@ before any paid call and most recordings fit one request. For transcription one 
   deletes it after the answer. Over the 9.5 hour limit it fails with two ways forward: work through
   the recording in order with `start`/`end`, carrying notes into each next `prompt`, or call
   `transcribe_audio` first. With `timestamps` the model is asked to cite `[hh:mm:ss]`, which are then
-  moved onto the original recording; it fails if the answer contains none.
+  moved onto the original recording. An answer with none is still returned; with `start` it then
+  ends with a note saying how many seconds to add.
 
 Vendor limits live in one table in `src/mymcps/audio/limits.py`; the reasons for this design are in
 [ADR 0005](docs/adr/0005-long-audio-compress-first-split-only-transcription.md).
@@ -101,9 +102,14 @@ watch page, is refused with advice to download the video first). `start` and `en
   20 MB inline limit and no range was asked for; otherwise it is cut to `start`/`end` and re-encoded
   (at most 720 px high, sound kept) first. Still over the inline limit, it is uploaded through the
   Files API, the server waits until Gemini has processed it, and the upload is deleted after the
-  answer. Over about 3 hours it fails with two ways forward: work through the video in order with
-  `start`/`end`, or look at frames with `extract_frames`. With `timestamps` the model is asked to
-  cite `[hh:mm:ss]`, which are moved onto the original video; it fails if the answer contains none.
+  answer. There is no length limit of its own: how many hours fit in one request depends on the
+  model and on what is in the video (2.9 hours was refused and 2.81 accepted by one Gemini model),
+  so the provider decides. When it says the video is too long, its message is kept and followed by
+  two ways forward: work through the video in order with `start`/`end`, or look at frames with
+  `extract_frames`. The video is cut, re-encoded and uploaded before the provider can say so, which
+  takes minutes for a very long one, so try a part with `start`/`end` first. With `timestamps` the
+  model is asked to cite `[hh:mm:ss]`, which are moved onto the original video. An answer with
+  none is still returned; with `start` it then ends with a note saying how many seconds to add.
 - **`extract_frames`** saves every frame to the output folder and lists each with its time and path.
   Only a limited number of images is attached to the answer (32 by default, set `max_returned_frames`
   in `[video]`), spread over the whole range, because images stay in an agent's conversation and are

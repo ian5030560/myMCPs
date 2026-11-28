@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 from .abilities import TableEntry
 from .errors import (
     AuthError,
+    ContextTooLongError,
     ModelError,
     ModelNotFoundError,
     ProviderError,
@@ -51,6 +52,8 @@ _ERROR_MAP = {
     "PermissionDeniedError": (AuthError, "The API key lacks permission for this model."),
     "NotFoundError": (ModelNotFoundError, "Check the model name."),
     "RateLimitError": (RateLimitError, "Rate limit or quota exceeded; retry later."),
+    # A subclass of BadRequestError in LiteLLM; the provider's own words say how far over it was.
+    "ContextWindowExceededError": (ContextTooLongError, "The input is too long for one request."),
 }
 
 

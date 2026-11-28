@@ -142,6 +142,37 @@ async def test_a_video_longer_than_one_request_takes_fails_with_two_ways_forward
     assert "never splits" in message
 
 
+class ContextWindowExceededError(Exception):
+    pass
+
+
+PROVIDER_SAYS = ("GeminiException - The input token count exceeds the maximum number of tokens "
+                 "allowed (1048576); input token count: 1073998.")
+
+
+async def test_gemini_has_no_length_cap_of_its_own():
+    assert limits.limits_for("gemini").max_seconds is None
+
+
+async def test_a_video_the_provider_finds_too_long_keeps_its_words_and_gets_two_ways_forward(
+        server, clip, fake_litellm):
+    fake_litellm.raises = ContextWindowExceededError(PROVIDER_SAYS)
+    result = await watch(server, source=str(clip), prompt="?")
+    message = text_of(result)
+    assert result.is_error and "input token count: 1073998" in message
+    assert "`start` and `end`" in message and "`extract_frames`" in message
+    assert "never splits" in message
+
+
+async def test_an_upload_is_still_deleted_when_the_provider_finds_the_video_too_long(
+        server, clip, fake_litellm, tiny_inline):
+    fake_litellm.queue = [UPLOADED, ACTIVE, ContextWindowExceededError(PROVIDER_SAYS),
+                          {"deleted": True}]
+    result = await watch(server, source=str(clip), prompt="?")
+    assert result.is_error and "`extract_frames`" in text_of(result)
+    assert names(fake_litellm)[-1] == "afile_delete"
+
+
 async def test_only_the_range_counts_towards_the_longest_video(
         server, clip, fake_litellm, monkeypatch):
     monkeypatch.setitem(limits.LIMITS, "gemini", limits.VendorLimits(max_seconds=4))
