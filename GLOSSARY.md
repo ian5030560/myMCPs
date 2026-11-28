@@ -67,3 +67,9 @@ _Avoid_: Chunk, fragment
 **Chunk**:
 A piece cut from a longer recording so that each request stays within a vendor's limits.
 _Avoid_: Segment, part, slice
+
+### Video
+
+**Frame**:
+A still image taken from a video at one point in time.
+_Avoid_: Screenshot, snapshot, thumbnail
