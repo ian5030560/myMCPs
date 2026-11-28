@@ -21,11 +21,12 @@ from mymcps.core.errors import (
     UnsupportedCapabilityError,
 )
 from mymcps.core.responses import Segment, Transcription
+from mymcps.core.timing import format_time
 
 from .limits import limits_for
 from .planner import plan_chunks
 from .prepare import BYTES_PER_SECOND, PreparedAudio, prepare
-from .timestamps import format_time, group_words, mark_segments
+from .timestamps import group_words, mark_segments
 
 # A chunk is planned to fill this much of what one request carries, leaving room for headers.
 SIZE_MARGIN = 0.95

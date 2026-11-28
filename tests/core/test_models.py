@@ -207,7 +207,6 @@ def warnings(llm, **fields):
     {"draw_model": "gpt-image-2"},
     {"draw_model": "stability/inpaint"},
     {"watch_model": "gemini/gemini-2.5-flash"},
-    {"watch_model": "gpt-4o"},
     {"listen_model": "gemini/gemini-2.5-flash"},
     {"transcribe_model": "openai/whisper-1"},
     {"free_model": "whisper-1"},
@@ -218,8 +217,9 @@ def test_a_model_of_the_right_kind_passes_its_purpose_check(llm, fields):
 
 @pytest.mark.parametrize("field,model,needle", [
     ("draw_model", "gpt-4o", "produces images"),
-    ("watch_model", "gpt-image-2", "reads video or images"),
-    ("watch_model", "gpt-3.5-turbo", "reads video or images"),
+    ("watch_model", "gpt-image-2", "reads video"),
+    ("watch_model", "gpt-3.5-turbo", "reads video"),
+    ("watch_model", "gpt-4o", "reads video"),
     ("listen_model", "gpt-4o", "accepts audio"),
     ("transcribe_model", "gpt-4o", "transcribes speech"),
 ])

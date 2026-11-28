@@ -15,10 +15,10 @@ from mymcps.core.errors import (
     ProviderError,
     UnsupportedCapabilityError,
 )
+from mymcps.core.timing import shift_cited_times
 
 from .limits import VendorLimits, limits_for
 from .prepare import PreparedAudio, RecordingTooLong, prepare
-from .timestamps import shift_cited_times
 
 log = logging.getLogger(__name__)
 

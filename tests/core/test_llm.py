@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -7,7 +8,7 @@ from conftest import completion_response, image_response, transcription_response
 from mymcps.core.config import ModelSpec, ProviderSpec, Settings
 from mymcps.core.errors import AuthError, ProviderError, RateLimitError
 from mymcps.core.models import ModelRegistry
-from mymcps.core.responses import GeneratedImage, Segment, Transcription, Word
+from mymcps.core.responses import FileState, GeneratedImage, Segment, Transcription, Word
 from mymcps.core.spec import Purpose, ServerSpec
 
 DEMO = ServerSpec("demo", purposes=(Purpose("main", "a demo job"),))
@@ -238,3 +239,22 @@ async def test_upload_returns_the_file_id_or_fails(llm, fake_litellm):
     fake_litellm.response = {"name": "no id"}
     with pytest.raises(ProviderError, match="no file id"):
         await llm.upload_file(m, b"f")
+
+
+@pytest.mark.parametrize("answer, expected", [
+    (SimpleNamespace(status="uploaded", status_details=None), FileState("processing")),
+    (SimpleNamespace(status="processed", status_details=None), FileState("active")),
+    (SimpleNamespace(status="error", status_details="bad codec"),
+     FileState("failed", "bad codec")),
+    ({"status": "processed"}, FileState("active")),
+    ({"status": "error", "status_details": ""}, FileState("failed")),
+    ({"id": "files/abc"}, FileState("processing")),
+])
+async def test_the_state_of_an_uploaded_file_comes_back_as_a_value(
+        llm, fake_litellm, answer, expected):
+    m = resolved(llm, "gemini/gemini-2.5-flash")
+    fake_litellm.response = answer
+    assert await llm.file_state(m, "files/abc") == expected
+    name, kw = fake_litellm.calls[0]
+    assert name == "afile_retrieve"
+    assert kw["file_id"] == "files/abc" and kw["custom_llm_provider"] == "gemini"

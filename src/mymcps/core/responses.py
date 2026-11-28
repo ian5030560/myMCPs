@@ -34,6 +34,14 @@ class Transcription:
 
 
 @dataclass(frozen=True)
+class FileState:
+    """Where an uploaded file is: ``processing``, ``active`` (usable) or ``failed``."""
+
+    state: str
+    detail: str | None = None
+
+
+@dataclass(frozen=True)
 class GeneratedImage:
     b64: str | None = None
     url: str | None = None
@@ -74,3 +82,15 @@ def completion_text(response: Any) -> str | None:
 
 def file_id_from(response: Any) -> str | None:
     return _get(response, "id") or None
+
+
+def file_state_from(response: Any) -> FileState:
+    """LiteLLM reports a vendor's file state as an OpenAI-style status: ``processed`` means the
+    file is usable (Gemini's ACTIVE) and ``error`` that processing failed (FAILED); anything else
+    is still being processed."""
+    status = _get(response, "status")
+    if status in ("processed", "active"):
+        return FileState("active")
+    if status in ("error", "failed"):
+        return FileState("failed", _get(response, "status_details") or None)
+    return FileState("processing")

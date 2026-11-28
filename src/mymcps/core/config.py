@@ -16,9 +16,9 @@ from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError, create_model
 
 from .errors import ConfigError
 from .spec import Purpose, ServerSpec
@@ -128,6 +128,10 @@ class ServerSection(BaseModel):
         value = (self.model_extra or {}).get(purpose.field)
         return str(value) if value else None
 
+    def option(self, name: str, default: Any = None) -> Any:
+        """A field the server declared for itself (``ServerSpec.fields``), or ``default``."""
+        return (self.model_extra or {}).get(name, default)
+
 
 class Settings(BaseModel):
     output_dir: str | None = None
@@ -149,6 +153,9 @@ def _strict_section(server: ServerSpec) -> type[BaseModel]:
     fields: dict[str, Any] = {"output_dir": (str | None, None)}
     for purpose in server.purposes:
         fields[purpose.field] = (str | None, None)
+    for own in server.fields:
+        kind: Any = Annotated[StrictInt, Field(gt=0)] if own.positive else StrictInt
+        fields[own.name] = (kind | None, None)
     return create_model(
         f"{server.name}Section", __config__=ConfigDict(extra="forbid"), **fields)
 

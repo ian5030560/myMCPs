@@ -14,6 +14,7 @@ from pathlib import Path
 from mymcps.core.context import AppContext
 from mymcps.core.errors import FFmpegError, InputError
 from mymcps.core.ffmpeg import FFmpeg
+from mymcps.core.timing import parse_seconds
 
 BITRATE = "32k"
 SAMPLE_RATE = 16000
@@ -49,8 +50,8 @@ async def prepare(ctx: AppContext, source: str, start=None, end=None, *,
 
     Temporary files (a download, the compressed audio) are removed on exit, also after errors.
     """
-    first = _seconds(start, "start")
-    last = _seconds(end, "end")
+    first = parse_seconds(start, "start")
+    last = parse_seconds(end, "end")
     async with await ctx.inputs.resolve(source) as media:
         ffmpeg = ctx.ffmpeg
         info = await _probe(ffmpeg, media.path)
@@ -81,15 +82,3 @@ async def _probe(ffmpeg: FFmpeg, path: Path):
         return await ffmpeg.probe(path)
     except FFmpegError as exc:
         raise InputError(f"{path.name} is not readable audio or video: {exc}") from exc
-
-
-def _seconds(value, name: str) -> float | None:
-    if value is None:
-        return None
-    try:
-        seconds = FFmpeg.parse_timestamp(value)
-    except FFmpegError as exc:
-        raise InputError(f"`{name}`: {exc}") from exc
-    if seconds < 0:
-        raise InputError(f"`{name}` cannot be negative.")
-    return seconds

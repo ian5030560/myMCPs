@@ -76,6 +76,9 @@ class FakeLiteLLM:
     async def afile_delete(self, **kw):
         return await self._record("afile_delete", **kw)
 
+    async def afile_retrieve(self, **kw):
+        return await self._record("afile_retrieve", **kw)
+
 
 @pytest.fixture
 def fake_litellm():
@@ -132,6 +135,7 @@ def completion_response(text: str | None):
 
 IMAGE_MODELS = {"gen_model": "openai/gpt-image-2", "edit_model": "openai/gpt-image-2"}
 AUDIO_MODELS = {"listen_model": "gemini/gemini-2.5-flash", "transcribe_model": "openai/whisper-1"}
+VIDEO_MODELS = {"watch_model": "gemini/gemini-2.5-flash"}
 
 
 @pytest.fixture
@@ -148,7 +152,7 @@ def make_ctx(tmp_path, fake_litellm):
 
         server = server or ImageServer.spec
         if sections is None:
-            defaults = {"image": IMAGE_MODELS, "audio": AUDIO_MODELS}
+            defaults = {"image": IMAGE_MODELS, "audio": AUDIO_MODELS, "video": VIDEO_MODELS}
             sections = {server.name: dict(defaults[server.name])} if server.name in defaults else {}
         ffmpeg = overrides.pop("ffmpeg", None)
         settings = Settings(output_dir=str(tmp_path / "out"), sections=sections, **overrides)

@@ -35,11 +35,32 @@ class Purpose:
 
 
 @dataclass(frozen=True)
+class SectionField:
+    """A whole-number setting of a server's own in its section, beside its ``<purpose>_model``
+    fields.
+
+    It is a behaviour setting of the server (a limit), never a statement about what a model can
+    do: model abilities are derived, not declared. The server supplies the default where it reads
+    the value (``ServerSection.option``).
+    """
+
+    name: str
+    positive: bool = False      # must be greater than zero
+
+    def __post_init__(self) -> None:
+        if not PURPOSE_NAME_RULE.match(self.name):
+            raise ValueError(
+                f"Invalid field name {self.name!r}: use lowercase letters, digits and "
+                "underscores, starting with a letter.")
+
+
+@dataclass(frozen=True)
 class ServerSpec:
     """A server's identity: one short name used everywhere in configuration."""
 
     name: str
     purposes: tuple[Purpose, ...] = ()
+    fields: tuple[SectionField, ...] = ()
 
     def __post_init__(self) -> None:
         if not SERVER_NAME_RULE.match(self.name):

@@ -20,6 +20,9 @@ class MediaInfo:
     has_audio: bool
     width: int | None = None
     height: int | None = None
+    fps: float | None = None
+    video_codec: str | None = None
+    audio_codec: str | None = None
 
 
 _ADDRESS = re.compile(r"^\[[^\]]*@ [0-9a-fA-Fx]+\]\s*")        # "[mp3 @ 0000019c...] "
@@ -41,6 +44,12 @@ def failure_reason(text: str, limit: int = 500) -> str:
             return found[1].strip()
     joined = " | ".join(lines)
     return joined if len(joined) <= limit else "…" + joined[-limit:]
+
+
+def _codec(line: re.Match | None, kind: str) -> str | None:
+    """The codec name in a stream line ("Stream #0:0: Video: h264 (High), ...")."""
+    found = line and re.search(rf"{kind}:\s*([^\s,(]+)", line[0])
+    return found[1] if found else None
 
 
 class FFmpeg:
@@ -110,12 +119,18 @@ class FFmpeg:
             raise FFmpegError(f"Could not read media info: {failure_reason(text)}")
         duration = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
         video = re.search(r"Stream #.*Video:.*?(\d{2,5})x(\d{2,5})", text)
+        video_line = re.search(r"Stream #.*Video:.*", text)
+        audio_line = re.search(r"Stream #.*Audio:.*", text)
+        rate = video_line and re.search(r"([\d.]+) fps", video_line[0])
         return MediaInfo(
             duration=duration,
             has_video=bool(re.search(r"Stream #.*Video:", text)),
             has_audio=bool(re.search(r"Stream #.*Audio:", text)),
             width=int(video[1]) if video else None,
             height=int(video[2]) if video else None,
+            fps=float(rate[1]) if rate else None,
+            video_codec=_codec(video_line, "Video"),
+            audio_codec=_codec(audio_line, "Audio"),
         )
 
     async def extract_frames(self, path: Path, *, times: list | None = None,
@@ -197,10 +212,14 @@ class FFmpeg:
             silences.append((start, float("inf")))
         return silences
 
-    async def compress(self, path: Path, *, max_height: int = 480,
-                       fps: float | None = None) -> Path:
+    async def compress(self, path: Path, *, max_height: int = 480, fps: float | None = None,
+                       start=None, end=None, mono: bool = False) -> Path:
+        """A smaller mp4 of ``path`` (or of its ``start`` to ``end``), sound kept."""
         dest = self._new_path("small", "mp4")
         vf = f"scale=-2:'min({max_height},ih)'" + (f",fps={fps}" if fps else "")
-        await self._run("-i", str(path), "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
-                        "-crf", "30", "-c:a", "aac", "-b:a", "64k", str(dest))
+        sound = ["-ac", "1"] if mono else []
+        await self._run(*self._range(start, end), "-i", str(path), "-vf", vf,
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "30",
+                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "64k", *sound,
+                        "-movflags", "+faststart", str(dest))
         return dest

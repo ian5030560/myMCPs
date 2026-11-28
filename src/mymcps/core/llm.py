@@ -25,10 +25,12 @@ from .errors import (
     RateLimitError,
 )
 from .responses import (
+    FileState,
     GeneratedImage,
     Transcription,
     completion_text,
     file_id_from,
+    file_state_from,
     images_from,
     transcription_from,
 )
@@ -145,6 +147,14 @@ class LLMClient:
         if not file_id:
             raise ProviderError(f"{model.model}: the upload returned no file id.")
         return file_id
+
+    async def file_state(self, model: ResolvedModel, file_id: str, **kw: Any) -> FileState:
+        """Whether an uploaded file is usable yet (a video is not, until the vendor has
+        processed it)."""
+        with self._guard(model):
+            response = await self._module.afile_retrieve(
+                file_id=file_id, custom_llm_provider=model.vendor, **model.call_kwargs(), **kw)
+        return file_state_from(response)
 
     async def delete_file(self, model: ResolvedModel, file_id: str, **kw: Any) -> None:
         """Remove a file uploaded with :meth:`upload_file` from the vendor."""
