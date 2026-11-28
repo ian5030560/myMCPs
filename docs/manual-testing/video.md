@@ -65,7 +65,7 @@ ffmpeg -y -f lavfi -i "color=c=black:s=64x48:r=1" -f lavfi -i anullsrc=r=8000:cl
   -t 11000 -c:v libx264 -g 600 -pix_fmt yuv420p -c:a aac -b:a 8k long3h.mp4
 ```
 
-約 1 MB，用來測長度上限。#27 的錯誤在任何模型呼叫之前就會出現，所以不花錢；#28 要實際送出約 2.9 小時，要花錢。
+約 1 MB，用來測長度。工具對 Gemini 不設長度上限，由供應商判斷：#27 整支送出會被拒絕（依非官方資料不計 token 費）；#28 送出約 2.81 小時，要花錢。
 
 ## 清單
 
@@ -108,12 +108,12 @@ ffmpeg -y -f lavfi -i "color=c=black:s=64x48:r=1" -f lavfi -i anullsrc=r=8000:cl
 |---|---|---|---|---|
 | #19 | 基本詢問 | `clip.mp4`，`prompt="List the colours that appear, in order."` | 答案依序是紅、綠、藍、黃、白、黑 | `GEMINI_API_KEY`、會計費 |
 | #20 | `start`／`end` | `clip.mp4`，`start=10 end=20`，同上 prompt | 只有藍與黃；沒有紅、綠、白、黑 | `GEMINI_API_KEY`、會計費 |
-| #21 | 時間標記 | `clip.mp4`，`timestamps=true`，`prompt="When does each colour start?"` | 答案裡有 `[hh:mm:ss]`，各色起點與上表相差在 2 秒內；沒有出現「gave no timestamps」 | `GEMINI_API_KEY`、會計費 |
+| #21 | 時間標記穩定 | `clip.mp4`，`timestamps=true`，`prompt="When does each colour start?"`，同一個請求連續跑 10 次 | 10 次都成功，答案裡都有 `[hh:mm:ss]`（含小時），各色起點與上表相差在 2 秒內；沒有任何一次是沒括號的時間（`00:05`）。記錄每次的實際格式。見 `video-manual-findings` 01 | `GEMINI_API_KEY`、會計費 |
 | #22 | 時間從原影片算起 | `clip.mp4`，`start=10 timestamps=true`，`prompt="When does the first colour start?"` | 答案的時間約 `[00:00:10]`（誤差 2 秒內），不是 `[00:00:00]`；若模型寫成從 0 算起，工具已加上 10 秒，檢查是否變成約 `[00:00:20]`，記錄實際行為並開票 | `GEMINI_API_KEY`、會計費 |
 | #23 | 模型聽得到聲音 | `clip.mp4`，`prompt="Is there any sound? When does it stop?"` | 答案說有音調，約在 15 秒停止 | `GEMINI_API_KEY`、會計費 |
 | #24 | 小檔案送原檔 | `inline.mp4`（約 12 MB），`prompt="What is on screen?"` | 成功；（用 `ffmpeg` 重新編碼要花時間，所以也可看耗時：幾秒內送出，沒有重新編碼的等待） | `GEMINI_API_KEY`、會計費 |
 | #25 | 超過內嵌上限走 Files API | `noisy.mp4`（壓縮後仍約 35 MB），`prompt="What is on screen?"` | 成功；上傳後等供應商處理完才提問；結束後用 `GET https://generativelanguage.googleapis.com/v1beta/files?key=...` 列檔案，沒有殘留 | `GEMINI_API_KEY`、會計費 |
 | #26 | 等到可用才提問 | 同 #25，看 stderr 與耗時 | 不出現「file is not in an ACTIVE state」之類的錯誤；記錄實際等了幾秒。這證明「上傳後要等 ACTIVE」的假設與輪詢方式（每 2 秒）有效 | `GEMINI_API_KEY`、會計費 |
-| #27 | 超過長度上限 | `long3h.mp4`（約 3.05 小時），任何 prompt | 錯誤指出影片太長，並給兩個做法（`start`／`end` 分段、`extract_frames`）；沒有上傳、沒有呼叫模型（供應商的檔案列表沒有新檔案） | 無 |
-| #28 | 約 3 小時的影片真的收得下 | `long3h.mp4`，`end=10440`（2.9 小時），`prompt="What is on screen?"` | 成功。若供應商拒絕，記錄它的錯誤訊息，並把 `limits.py` 的 `max_seconds` 改成實測值 | `GEMINI_API_KEY`、會計費 |
+| #27 | 供應商說影片太長 | `long3h.mp4`（約 3.05 小時），任何 prompt | 工具不自己拒絕，送出後供應商拒絕；錯誤保留供應商的原文（含它算出的 token 數與上限），後面接兩個做法（`start`／`end` 分段、`extract_frames`）；供應商端沒有留下檔案。依非官方資料，供應商對 400 不收 token 費，但算進配額 | `GEMINI_API_KEY` |
+| #28 | 接近極限的長影片收得下 | `long3h.mp4`，`end=10100`（約 2.81 小時），`prompt="What is on screen?"` | 成功（2026-11-28 對 `gemini-3.8-flash` 實測 2.9 小時被拒絕、2.81 小時成功）。若被拒絕，記錄供應商的訊息（極限隨模型與內容而變，工具不設固定上限） | `GEMINI_API_KEY`、會計費 |
 | #29 | 暫存檔與供應商端的檔案都清乾淨 | 做完 #19 到 #28 後，看系統暫存資料夾的 `mymcps/work`，並列出供應商端的檔案 | 工作資料夾裡沒有殘留的檔案；供應商端沒有留下上傳的影片 | `GEMINI_API_KEY` |

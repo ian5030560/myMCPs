@@ -137,6 +137,7 @@ ffmpeg -f concat -safe 0 -i list.txt -ac 1 -b:a 64k long.mp3
 |---|---|---|---|---|
 | #26 | 基本詢問 | `speech-en.mp3`，`prompt="What is this recording about? Answer in one sentence."` | 答案與內容相符（談監獄與監獄法案） | `GEMINI_API_KEY`、會計費 |
 | #27 | 模型照 `[hh:mm:ss]` 格式 | `timestamps=true`，`prompt="When does each sentence start?"` | 答案裡有 `[hh:mm:ss]`，沒有出現「gave no timestamps」 | `GEMINI_API_KEY`、會計費 |
+| #36 | 時間標記穩定 | `speech-en.mp3`，`timestamps=true`，`prompt="When does each sentence start?"`，同一個請求連續跑 10 次 | 10 次都成功，答案裡都有 `[hh:mm:ss]`（含小時）；沒有任何一次是沒括號的時間（`00:05`）。記錄每次的實際格式。見 `video-manual-findings` 01 | `GEMINI_API_KEY`、會計費 |
 | #28 | 時間從這段音訊的 0 秒算起 | `start=13 timestamps=true`，`prompt="When does the first sentence start?"` | 答案的時間約 `[00:00:13]`（誤差 2 秒內）；若約 `[00:00:26]`，代表模型沒有從 0 算起，記錄實際行為並開票 | `GEMINI_API_KEY`、會計費 |
 
 ### 大檔聆聽（Files API）
@@ -149,6 +150,7 @@ ffmpeg -f concat -safe 0 -i list.txt -ac 1 -b:a 64k long.mp3
 | #30 | 檔案參照的 `format` 被接受 | 同 #29 | 沒有出現 `format` 或 MIME 被拒絕的錯誤；若被拒絕，記錄錯誤文字並開票 | `GEMINI_API_KEY`、會計費 |
 | #31 | 回答後上傳的檔案被刪除 | 做完 #29，到 Google AI Studio 的檔案列表，或用金鑰呼叫 Gemini 的檔案列表 API | 剛上傳的檔案不在列表中 | `GEMINI_API_KEY` |
 | #32 | 詢問失敗時也刪除 | `model="gemini/does-not-exist"`，`long.mp3` | 工具回傳模型不存在的錯誤；上傳的檔案仍已被刪除（同 #31 的查法） | `GEMINI_API_KEY`、會計費 |
+| #37 | 9.5 小時的上限是否過高 | 產生約 9.4 小時的靜音檔（`ffmpeg -f lavfi -i anullsrc=r=16000:cl=mono -t 33840 -b:a 8k long-silence-94.mp3`），呼叫 `listen_audio` | 記錄供應商的回應：成功，或被拒絕（記下它說的 token 數與上限）。照每秒 32 個 token 估算約 109 萬個，可能超過 Gemini 的 1,048,576；若被拒絕，代表 `limits.py` 的 9.5 小時偏高，開票，比照 `video-manual-findings` 02 處理 | `GEMINI_API_KEY`、會計費 |
 | #33 | 超過 9.5 小時的上限 | 產生約 9.6 小時的靜音檔（`ffmpeg -f lavfi -i anullsrc=r=16000:cl=mono -t 34560 -b:a 8k long-silence.mp3`），呼叫 `listen_audio` | 在上傳前就報錯，訊息說明兩條路（用 `start`／`end` 依序處理並把筆記帶進下一次的 `prompt`，或先 `transcribe_audio`）；沒有任何上傳 | 無 |
 
 ## 建議的執行順序
