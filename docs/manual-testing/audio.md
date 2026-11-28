@@ -107,6 +107,7 @@ ffmpeg -f concat -safe 0 -i list.txt -ac 1 -b:a 64k long.mp3
 | #13 | URL 輸入 | `path` 給 repo 在 raw.githubusercontent.com 上的 `speech-en.mp3` 網址 | 成功；系統暫存資料夾裡找不到 `mymcps-dl-*` | `OPENAI_API_KEY`、會計費 |
 | #14 | 模型沒有時間 | `model="openai/gpt-4o-transcribe"`，`timestamps=true` | 錯誤指出該模型沒有時間，並建議改用能回傳時間的模型 | `OPENAI_API_KEY`、會計費 |
 | #15 | 暫存檔清除 | 做完 #4（失敗）與 #9（成功）後，看系統暫存資料夾的 `mymcps/work` | 裡面沒有殘留的檔案 | 無 |
+| #35 | 影片檔輸入 | 用 `video.md` 的 `clip.mp4`（有聲音的影片）當 `path`，呼叫 `transcribe_audio`（`model="gemini/gemini-3.5-transcribe"`）與 `listen_audio` | 兩者都成功，只處理聲音（前 15 秒的音調，沒有語音所以逐字稿可能是空的或只有雜音描述）；沒有因為是影片而報錯。這證明 video 伺服器可以不做語音轉文字（影片的逐字稿交給 audio 伺服器） | `GEMINI_API_KEY`、會計費 |
 
 ### 時間戳與逐字分行
 

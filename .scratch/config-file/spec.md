@@ -218,7 +218,7 @@ transcribe_model = "openai/whisper-1"
 - Authentication for `--http`.
 - Secret managers, OS keychains or encrypted key storage; hot reload; a setup wizard.
 - YAML or any other config format (TOML only).
-- A tool argument that lets the agent force the video route (direct video vs extracted frames); this belongs to the video server design.
+- A tool argument that lets the agent force the video route (direct video vs extracted frames); this belongs to the video server design. **Resolved in `.scratch/video/spec.md`:** there is one route (the video itself); frames are the agent's own tool, `extract_frames`.
 - Changes to tool behaviour beyond reading purposes and the vendor from the provider.
 - Cost limits, usage logging, per-call model allow-lists.
 - Verifying real provider behaviour; tests use the fake LiteLLM only.

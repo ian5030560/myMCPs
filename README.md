@@ -5,7 +5,7 @@ MCP servers for AI agents (Claude Code, Claude Cowork, Codex, OpenClaw, ...):
 | Command | What it does | Status |
 |---|---|---|
 | `mymcps-image` | Generate and edit images (OpenAI, Gemini/Imagen, Stability, ...) | Available |
-| `mymcps-video` | Summaries, Q&A, timestamped analysis and frame extraction for videos | Planned (only `list_models` today) |
+| `mymcps-video` | Questions about videos, frame extraction and video facts | Available |
 | `mymcps-audio` | Transcription, Q&A, summaries and translation for audio | Available |
 
 All model calls go through [LiteLLM](https://docs.litellm.ai/), so any `provider/model` string works.
@@ -80,6 +80,42 @@ Vendor limits live in one table in `src/mymcps/audio/limits.py`; the reasons for
 
 The audio tools have only been tested against a mocked LiteLLM. What still has to be checked against
 real providers is listed in [docs/manual-testing/audio.md](docs/manual-testing/audio.md).
+
+## Video server tools
+
+| Tool | What it does |
+|---|---|
+| `watch_video` | Answers a question about a video with the `watch_model` you configured: the whole video, sound included, goes to a model that reads video. `source`, `prompt`, `start`, `end`, `timestamps`, `model`. |
+| `extract_frames` | Takes frames from a video for you to look at yourself; calls no model. `source`, `times` or `count` (default 8), `start`, `end`, `max_side`, `grid`. |
+| `video_info` | Duration, file size, resolution, frame rate, codecs and whether there is sound; calls no model. `source`. |
+| `list_models` | The model each job uses (or "not configured") and the configured aliases; never shows keys. |
+
+`source` is a local video file or an http(s) URL **of a video file** (a web page, such as a YouTube
+watch page, is refused with advice to download the video first). `start` and `end` take seconds,
+`mm:ss` or `hh:mm:ss`. `extract_frames` and `video_info` need no model and no key.
+
+- **`watch_video`** needs a model that reads video, which today means a Gemini chat model; a model
+  known not to read video is refused at once and the error points at `extract_frames`, and a model
+  LiteLLM does not know is simply tried. It never splits a video, because only the agent knows
+  whether its question survives being split. A video is sent as it is when it is under Gemini's
+  20 MB inline limit and no range was asked for; otherwise it is cut to `start`/`end` and re-encoded
+  (at most 720 px high, sound kept) first. Still over the inline limit, it is uploaded through the
+  Files API, the server waits until Gemini has processed it, and the upload is deleted after the
+  answer. Over about 3 hours it fails with two ways forward: work through the video in order with
+  `start`/`end`, or look at frames with `extract_frames`. With `timestamps` the model is asked to
+  cite `[hh:mm:ss]`, which are moved onto the original video; it fails if the answer contains none.
+- **`extract_frames`** saves every frame to the output folder and lists each with its time and path.
+  Only a limited number of images is attached to the answer (32 by default, set `max_returned_frames`
+  in `[video]`), spread over the whole range, because images stay in an agent's conversation and are
+  sent again on every turn; the answer says how many were left out. With `grid` the frames are
+  combined into contact sheets of 16 (4 by 4), each cell labelled with its time, and the sheets are
+  what is attached.
+
+Vendor limits live in one table in `src/mymcps/video/limits.py`. The video tools have only been
+tested against a mocked LiteLLM; what still has to be checked against real providers is listed in
+[docs/manual-testing/video.md](docs/manual-testing/video.md). Not built yet: generating video (Veo),
+handing frames to a cheaper model to read, scene detection, choosing the vendor's frame rate and
+resolution, and special handling of YouTube.
 
 ## Install
 
@@ -190,7 +226,7 @@ a value), so "why is my setting ignored" can be answered.
 | Server | Section | Fields |
 |---|---|---|
 | image | `[image]` | `gen_model` (generate_image), `edit_model` (edit_image) |
-| video | `[video]` | `watch_model` |
+| video | `[video]` | `watch_model`; also `max_returned_frames` (images `extract_frames` attaches, default 32) |
 | audio | `[audio]` | `listen_model`, `transcribe_model` |
 
 A mistake in the config stops the server at startup, and every problem is listed at once, each naming
