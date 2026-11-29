@@ -15,3 +15,9 @@ Vendors cap a request by size (Gemini 20 MB inline and 9.5 hours per prompt thro
 
 - An agent with audio longer than the listening limit gets an error that names two ways forward: work through the recording in order with `start`/`end`, carrying its notes into each next `prompt`, or transcribe it first.
 - A duration limit is added to a vendor only after manual testing confirms it. Manual testing found one: Gemini's transcription model takes 1 hour per request, and 30 minutes when word times are asked for, which is shorter than the 20 MB size limit allows (83 minutes), so a chunk may not be longer than the tighter of the size and duration limits (`.scratch/audio-manual-findings/issues/01-gemini-transcribe-token-limit.md`). A rejected chunk is always reported, never dropped.
+
+## Update (2026-11-29): no fixed listening limit for Gemini
+
+The 9.5 hours per prompt written above turned out to be wrong, and any fixed number would be: how many hours fit in one prompt depends on the model (tokens per second of audio differ between generations) and on the content. A real run sent 9.4 hours to `gemini/gemini-3.8-flash`, past the tool's own check, and the provider refused it at 1,110,766 tokens against a limit of 1,048,576 (about 32.8 tokens per second, not the 25 the documentation gives); 8.6 hours was accepted (audio-manual-findings 07).
+
+Gemini therefore has no listening duration limit in `audio/limits.py`, and the decision to give the agent two ways forward stands: when the provider says the recording is too long, `listen_audio` keeps its words and appends them. The field and the check before the model call stay for a vendor that really has a fixed limit. The transcription limits above are unchanged, because the splitting needs a duration to cut at.
