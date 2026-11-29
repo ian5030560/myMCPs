@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import logging
 import os
 import sys
 from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator
 from typing import Any, ClassVar
 
 from mcp.server.mcpserver import MCPServer
@@ -26,9 +28,17 @@ class BaseMediaServer(ABC):
 
     def __init__(self, ctx: AppContext):
         self.ctx = ctx
-        self.mcp = MCPServer(self.spec.command, instructions=self.instructions)
+        self.mcp = MCPServer(self.spec.command, instructions=self.instructions,
+                             lifespan=self._lifespan)
         self._register_common_tools()
         self.register_tools()
+
+    @contextlib.asynccontextmanager
+    async def _lifespan(self, _app: MCPServer) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            await self.ctx.llm.aclose()
 
     @abstractmethod
     def register_tools(self) -> None:

@@ -283,3 +283,42 @@ async def test_the_state_of_an_uploaded_file_comes_back_as_a_value(
     name, kw = fake_litellm.calls[0]
     assert name == "afile_retrieve"
     assert kw["file_id"] == "files/abc" and kw["custom_llm_provider"] == "gemini"
+
+
+# ── shutdown ─────────────────────────────────────────────────────────────
+
+
+async def test_closing_never_loads_litellm_and_does_nothing_for_a_fake(llm, fake_litellm):
+    await llm.aclose()
+    assert fake_litellm.calls == []
+
+
+async def test_closing_runs_litellms_cleanup_once_it_is_loaded(monkeypatch):
+    import litellm.llms.custom_httpx.async_client_cleanup as cleanup
+
+    from mymcps.core.llm import LLMClient
+
+    closed = []
+
+    async def fake_cleanup():
+        closed.append(True)
+
+    monkeypatch.setattr(cleanup, "close_litellm_async_clients", fake_cleanup)
+    client = LLMClient()
+    client._loaded = object()               # as if a call had loaded litellm
+    await client.aclose()
+    assert closed == [True]
+
+
+async def test_a_failing_cleanup_does_not_fail_the_shutdown(monkeypatch):
+    import litellm.llms.custom_httpx.async_client_cleanup as cleanup
+
+    from mymcps.core.llm import LLMClient
+
+    async def broken():
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(cleanup, "close_litellm_async_clients", broken)
+    client = LLMClient()
+    client._loaded = object()
+    await client.aclose()

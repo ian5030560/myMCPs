@@ -80,6 +80,22 @@ class LLMClient:
             self._loaded = mod
         return self._loaded
 
+    async def aclose(self) -> None:
+        """Close the HTTP connections LiteLLM kept open, while the event loop still runs.
+
+        Left open, they are closed after the loop is gone and asyncio prints "Fatal error on SSL
+        transport ... Event loop is closed" to stderr. Does nothing when LiteLLM was never
+        loaded (and never loads it), or for an injected module.
+        """
+        if self._loaded is None:
+            return
+        try:
+            from litellm.llms.custom_httpx.async_client_cleanup import close_litellm_async_clients
+            with contextlib.redirect_stdout(sys.stderr):
+                await close_litellm_async_clients()
+        except Exception as exc:        # a failed cleanup must never fail the shutdown
+            log.debug("could not close LiteLLM's HTTP clients: %s", exc)
+
     # ── introspection ────────────────────────────────────────────────────
     def get_vendor(self, model: str) -> str:
         """The vendor LiteLLM routes a model string to (for names without a ``vendor/`` prefix)."""
