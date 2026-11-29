@@ -67,7 +67,9 @@ class VideoServer(BaseMediaServer):
             """Take frames from a video and look at them yourself. Calls no model. Every frame
             is saved to the output folder and listed with its time and path; only a limited
             number of images is attached, spread over the whole range, and the answer says how
-            many were left out.
+            many were left out. Times are shown to the second, so several frames can carry the
+            same time: the list and the attached images are in time order, and each file name
+            starts with the frame's number in this answer (`frame-03-...`).
 
             Give `times` or `count`, not both; with neither you get 8 frames spread evenly.
 

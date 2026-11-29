@@ -53,8 +53,9 @@ class FrameExtractor:
             work = await self._ctx.ffmpeg.extract_frames(
                 video.path, times=moments, max_side=max_side)
             try:
-                paths = [self._save(path, moment)
-                         for path, moment in zip(work, moments, strict=True)]
+                numbered = enumerate(zip(work, moments, strict=True), 1)
+                paths = [self._save(path, moment, number, len(work))
+                         for number, (path, moment) in numbered]
             finally:
                 for path in work:
                     with contextlib.suppress(OSError):
@@ -90,9 +91,13 @@ class FrameExtractor:
         last = max(info.duration - (1 / info.fps if info.fps else 0.1), 0.0)
         return [min(moment, last) for moment in moments]
 
-    def _save(self, work: Path, moment: float) -> Path:
+    def _save(self, work: Path, moment: float, number: int, total: int) -> Path:
+        """The file name carries the frame's place in this call, because several frames can
+        share a time that is only given to the second (and the random tail has no order)."""
         stamp = format_time(moment).replace(":", "-")
-        return self._ctx.outputs.save(work.read_bytes(), "jpg", prefix=f"frame-{stamp}")
+        width = max(2, len(str(total)))
+        return self._ctx.outputs.save(work.read_bytes(), "jpg",
+                                      prefix=f"frame-{number:0{width}d}-{stamp}")
 
     def _limit(self) -> int:
         """How many images one answer attaches."""

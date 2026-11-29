@@ -141,3 +141,15 @@ def test_pick_evenly_never_repeats_an_index():
         for shown in range(1, 40):
             picked = pick_evenly(total, shown)
             assert picked == sorted(set(picked)) and len(picked) == min(total, shown)
+
+
+async def test_frames_sharing_a_second_are_numbered_in_time_order(bare_server, clip, tmp_path):
+    # twelve frames over a few seconds: several share a rounded time
+    result = await call(bare_server, source=str(clip), count=12)
+    entries = listed(result)
+    times = [time for time, _ in entries]
+    assert len(set(times)) < len(times)                         # a time is repeated
+    names = [path.rsplit("\\", 1)[-1].rsplit("/", 1)[-1] for _, path in entries]
+    numbers = [int(re.match(r"frame-(\d+)-", name).group(1)) for name in names]
+    assert numbers == list(range(1, 13))                        # listed order = numbered order
+    assert names == sorted(names)                               # and sorting by name keeps it
