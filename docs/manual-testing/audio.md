@@ -150,8 +150,8 @@ ffmpeg -f concat -safe 0 -i list.txt -ac 1 -b:a 64k long.mp3
 | #30 | 檔案參照的 `format` 被接受 | 同 #29 | 沒有出現 `format` 或 MIME 被拒絕的錯誤；若被拒絕，記錄錯誤文字並開票 | `GEMINI_API_KEY`、會計費 |
 | #31 | 回答後上傳的檔案被刪除 | 做完 #29，到 Google AI Studio 的檔案列表，或用金鑰呼叫 Gemini 的檔案列表 API | 剛上傳的檔案不在列表中 | `GEMINI_API_KEY` |
 | #32 | 詢問失敗時也刪除 | `model="gemini/does-not-exist"`，`long.mp3` | 工具回傳模型不存在的錯誤；上傳的檔案仍已被刪除（同 #31 的查法） | `GEMINI_API_KEY`、會計費 |
-| #37 | 9.5 小時的上限是否過高 | 產生約 9.4 小時的靜音檔（`ffmpeg -f lavfi -i anullsrc=r=16000:cl=mono -t 33840 -b:a 8k long-silence-94.mp3`），呼叫 `listen_audio` | 記錄供應商的回應：成功，或被拒絕（記下它說的 token 數與上限）。照每秒 32 個 token 估算約 109 萬個，可能超過 Gemini 的 1,048,576；若被拒絕，代表 `limits.py` 的 9.5 小時偏高，開票，比照 `video-manual-findings` 02 處理 | `GEMINI_API_KEY`、會計費 |
-| #33 | 超過 9.5 小時的上限 | 產生約 9.6 小時的靜音檔（`ffmpeg -f lavfi -i anullsrc=r=16000:cl=mono -t 34560 -b:a 8k long-silence.mp3`），呼叫 `listen_audio` | 在上傳前就報錯，訊息說明兩條路（用 `start`／`end` 依序處理並把筆記帶進下一次的 `prompt`，或先 `transcribe_audio`）；沒有任何上傳 | 無 |
+| #37 | 接近極限的長錄音收得下 | 產生約 8.6 小時的靜音檔（`ffmpeg -f lavfi -i anullsrc=r=16000:cl=mono -t 31000 -b:a 8k long-silence-86.mp3`），呼叫 `listen_audio`，`prompt="Is there any speech?"` | 成功（2026-11-29 對 `gemini-3.8-flash` 實測 9.4 小時被拒絕，每秒約 32.8 個 token，推算極限約 8.9 小時）。若被拒絕，記錄供應商的訊息（極限隨模型與內容而變，工具不設固定上限） | `GEMINI_API_KEY`、會計費 |
+| #33 | 供應商說錄音太長 | 產生約 9.6 小時的靜音檔（`ffmpeg -f lavfi -i anullsrc=r=16000:cl=mono -t 34560 -b:a 8k long-silence.mp3`），呼叫 `listen_audio` | 工具不自己拒絕，上傳後供應商拒絕；錯誤保留供應商的原文（含它算出的 token 數與上限），後面接兩個做法（`start`／`end` 依序處理並把筆記帶進下一次的 `prompt`，或先 `transcribe_audio`）；供應商端沒有留下檔案。依非官方資料，供應商對 400 不收 token 費，但算進配額 | `GEMINI_API_KEY` |
 
 ## 建議的執行順序
 

@@ -70,8 +70,9 @@ before any paid call and most recordings fit one request. For transcription one 
   models) and fails if the model returns no times.
 - **`listen_audio`** never splits a recording, because only the agent knows whether its question
   survives being split. Over Gemini's inline limit it uploads the audio through the Files API and
-  deletes it after the answer. Over the 9.5 hour limit it fails with two ways forward: work through
-  the recording in order with `start`/`end`, carrying notes into each next `prompt`, or call
+  deletes it after the answer. It sets no length limit of its own, because how many hours fit in one
+  prompt depends on the model and the content; when the provider says a recording is too long, its
+  words are kept and followed by two ways forward: work through the recording in order with `start`/`end`, carrying notes into each next `prompt`, or call
   `transcribe_audio` first. With `timestamps` the model is asked to cite `[hh:mm:ss]`, which are then
   moved onto the original recording. An answer with none is still returned; with `start` it then
   ends with a note saying how many seconds to add.

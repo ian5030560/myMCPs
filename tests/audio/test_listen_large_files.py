@@ -26,7 +26,7 @@ def names(fake_litellm):
 def tiny_inline(monkeypatch):
     """Gemini takes 1 kB inline, so even a short recording goes through the Files API."""
     monkeypatch.setitem(limits.LIMITS, "gemini", limits.VendorLimits(
-        inline_bytes=1000, max_seconds=9.5 * 3600, files_api=True))
+        inline_bytes=1000, files_api=True))
 
 
 UPLOADED = SimpleNamespace(id="files/abc123")
@@ -129,6 +129,10 @@ async def test_the_cap_is_checked_before_compressing(
     monkeypatch.setattr(server.ctx.ffmpeg, "extract_audio", fail)
     result = await listen(server, path=str(tone), prompt="?")
     assert result.is_error and "transcribe_audio" in text_of(result)
+
+
+async def test_gemini_has_no_length_cap_of_its_own():
+    assert limits.limits_for("gemini").max_seconds is None
 
 
 class ContextWindowExceededError(Exception):

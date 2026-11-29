@@ -28,10 +28,16 @@ class VendorLimits:
 # size limit alone would allow 83 minutes, which the model refuses: a 71 minute chunk failed on
 # "more than 98304 input tokens" (audio is 25 tokens per second), and 48 minutes with word times
 # came back with status "incomplete".
+#
+# There is no ``max_seconds`` for Gemini on purpose: how many hours fit in one chat prompt depends
+# on the model (tokens per second of audio differ between generations) and on the content. A real
+# run refused 9.4 hours at 32.8 tokens per second (audio-manual-findings 07), below the 9.5 hours
+# once written here. The provider says when a recording is too long and the listener adds the way
+# forward to its words.
 LIMITS: dict[str, VendorLimits] = {
     "gemini": VendorLimits(transcribe_bytes=20 * MB, transcribe_seconds=1 * HOUR,
                            timed_transcribe_seconds=0.5 * HOUR, inline_bytes=20 * MB,
-                           max_seconds=9.5 * HOUR, files_api=True),
+                           files_api=True),
     "openai": VendorLimits(transcribe_bytes=25 * MB),
 }
 
