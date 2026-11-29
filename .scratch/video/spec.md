@@ -2,6 +2,8 @@ Status: ready-for-agent
 
 # Video server: watch, extract frames, inspect
 
+> Update (2026-11-29): the roughly 3 hour length limit for Gemini written below was disproved by a real run and is no longer in the code: the provider decides, and its error gets two ways forward appended. See [video-manual-findings 02](../video-manual-findings/issues/02-three-hour-limit-too-high.md).
+
 ## Problem Statement
 
 The `video` server is a shell: it declares one purpose (`watch`) and exposes only `list_models`. An agent that is handed a video (a screen recording, a lecture, a clip, a security camera export) cannot get anything out of it through mymcps. Three jobs are missing, and they are different:

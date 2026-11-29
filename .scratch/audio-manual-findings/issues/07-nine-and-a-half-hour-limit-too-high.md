@@ -53,4 +53,4 @@ input token count: 1110766.", "status": "INVALID_ARGUMENT"}}
 
 ## 結果（2026-11-29）
 
-已實作上述 1 到 4，測試與 ruff 通過。實測：audio#33（9.6 小時被供應商拒絕，訊息含原文與兩個做法）、audio#37（8.6 小時成功），見 [audio-2026-11-29-2.md](../../../docs/manual-testing/runs/audio-2026-11-29-2.md)。ADR 0005 與 `.scratch/audio/spec.md` 仍寫 9.5 小時（當時的決定），沒有改動。
+已實作上述 1 到 4，測試與 ruff 通過。實測：audio#33（9.6 小時被供應商拒絕，訊息含原文與兩個做法）、audio#37（8.6 小時成功），見 [audio-2026-11-29-2.md](../../../docs/manual-testing/runs/audio-2026-11-29-2.md)。ADR 0005 與 `.scratch/audio/spec.md` 仍寫 9.5 小時（當時的決定），原文沒有改動，但都已加上一段指向現況的更新說明。

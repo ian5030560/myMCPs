@@ -68,4 +68,4 @@ input token count: 1073998.", "status": "INVALID_ARGUMENT"}}
 
 已實作：Gemini 不再設 `max_seconds`；`LLMClient` 把 `ContextWindowExceededError` 分類成 `ContextTooLongError`；`watch_video` 在供應商的原文後面附兩個做法（`TOO_LONG_ADVICE`，與固定上限的 vendor 共用）。實測：video#27（整支 3.05 小時被供應商拒絕，訊息含原文與兩個做法）、video#28（`end=10100` 成功），見 [video-2026-11-28-2.md](../../../docs/manual-testing/runs/video-2026-11-28-2.md)。
 
-audio 的 9.5 小時上限尚未實測：audio#37 已加進檢查表，這次沒有跑。
+audio 的 9.5 小時上限當時尚未實測：audio#37 已加進檢查表，這次沒有跑。後續（2026-11-29）：實測被拒絕，見 [audio-manual-findings 07](../../audio-manual-findings/issues/07-nine-and-a-half-hour-limit-too-high.md)，已比照這張票處理。

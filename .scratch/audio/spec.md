@@ -2,6 +2,8 @@ Status: ready-for-agent
 
 # Audio server: transcribe and listen
 
+> Update (2026-11-29): the 9.5 hour listening limit for Gemini written below was disproved by a real run and is no longer in the code; see the update at the end of [ADR 0005](../../docs/adr/0005-long-audio-compress-first-split-only-transcription.md).
+
 ## Problem Statement
 
 The `audio` server is a shell: it declares two purposes (`listen`, `transcribe`) and exposes only `list_models`. An agent that is handed a recording (a meeting, a lecture, a voice memo, a podcast) cannot get anything out of it through mymcps. Two jobs are missing, and they are different:

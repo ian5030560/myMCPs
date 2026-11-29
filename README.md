@@ -112,7 +112,9 @@ watch page, is refused with advice to download the video first). `start` and `en
   model is asked to cite `[hh:mm:ss]`, which are moved onto the original video. An answer with
   none is still returned; with `start` it then ends with a note saying how many seconds to add.
 - **`extract_frames`** saves every frame to the output folder and lists each with its time and path.
-  Only a limited number of images is attached to the answer (32 by default, set `max_returned_frames`
+  Times are shown to the second, so with many frames several can share one time: the list and the
+  attached images are in time order, and each file name starts with the frame's number in the
+  answer (`frame-03-...`). Only a limited number of images is attached to the answer (32 by default, set `max_returned_frames`
   in `[video]`), spread over the whole range, because images stay in an agent's conversation and are
   sent again on every turn; the answer says how many were left out. With `grid` the frames are
   combined into contact sheets of 16 (4 by 4), each cell labelled with its time, and the sheets are
@@ -295,7 +297,7 @@ models read video directly. A model the table does not list (self-hosted, brand 
 and simply tried; it is never treated as incapable. At startup each configured purpose is checked,
 and a model that is known to be the wrong kind (say a chat model as `gen_model`, or a model without
 audio input as `listen_model`) produces a warning on stderr; the server starts anyway, because the
-table can be out of date. `list_models` shows each alias's abilities, or `"unknown"`. Checking
+table can be out of date. `list_models` shows the abilities of each alias and of each configured purpose's model, or `"unknown"`. Checking
 needs LiteLLM's table, so a server with a configured model loads LiteLLM at startup.
 
 **Servers that need no model.** A server that declares no model jobs (a future file converter, say)
