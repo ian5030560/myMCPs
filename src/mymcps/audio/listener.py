@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator
 from mymcps.core.abilities import AUDIO_INPUT, CHAT
 from mymcps.core.context import AppContext
 from mymcps.core.errors import (
+    ContextTooLongError,
     InputError,
     ModelError,
     ProviderError,
@@ -28,6 +29,10 @@ _TOO_LONG = (
     "request. `listen_audio` never splits a recording, because only you know whether your "
     "question survives being split. Either (1) work through the recording in order with "
     "`start` and `end`, carrying your notes so far into the next `prompt`, or (2) call "
+    "`transcribe_audio` first and work from the text.")
+_TOO_LONG_ADVICE = (
+    "`listen_audio` never splits a recording. Either (1) work through the recording in order "
+    "with `start` and `end`, carrying your notes so far into the next `prompt`, or (2) call "
     "`transcribe_audio` first and work from the text.")
 
 
@@ -54,6 +59,8 @@ class Listener:
         except RecordingTooLong as exc:
             raise InputError(_TOO_LONG.format(
                 hours=exc.seconds / 3600, limit=exc.limit / 3600, vendor=resolved.vendor)) from exc
+        except ContextTooLongError as exc:
+            raise ContextTooLongError(f"{exc} {_TOO_LONG_ADVICE}") from exc
         answer = _answer(reply, resolved.model)
         if not timestamps:
             return answer

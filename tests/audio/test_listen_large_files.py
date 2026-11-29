@@ -131,6 +131,20 @@ async def test_the_cap_is_checked_before_compressing(
     assert result.is_error and "transcribe_audio" in text_of(result)
 
 
+class ContextWindowExceededError(Exception):
+    pass
+
+
+async def test_a_recording_the_provider_finds_too_long_keeps_its_words_and_gets_two_ways_forward(
+        server, fake_litellm, tone):
+    fake_litellm.raises = ContextWindowExceededError("input token count: 1132247")
+    result = await listen(server, path=str(tone), prompt="?")
+    message = text_of(result)
+    assert result.is_error and "input token count: 1132247" in message
+    assert "`start` and `end`" in message and "`transcribe_audio`" in message
+    assert "never splits" in message
+
+
 async def test_a_vendor_without_a_cap_is_never_refused_for_length(
         server, fake_litellm, tone):
     fake_litellm.response = completion_response("ok")
