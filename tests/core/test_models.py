@@ -293,8 +293,16 @@ def test_describe_lists_every_purpose(llm):
     by_name = {p["purpose"]: p for p in info["purposes"]}
     assert by_name["main"] == {
         "purpose": "main", "field": "main_model", "summary": "the main job",
-        "configured": True, "model": "local-vl"}
+        "configured": True, "model": "local-vl", "abilities": "unknown"}
     assert by_name["extra"]["model"] == "not configured" and by_name["extra"]["configured"] is False
+    assert "abilities" not in by_name["extra"]
+
+
+def test_describe_shows_the_abilities_of_a_purpose_set_to_a_plain_model_string(llm):
+    info = make(llm, sections={"demo": {"main_model": "gemini/gemini-2.5-flash"}}).describe()
+    main = next(p for p in info["purposes"] if p["purpose"] == "main")
+    assert "video_input" in main["abilities"]
+    assert "gemini/gemini-2.5-flash" not in [m["alias"] for m in info["models"]]  # not an alias
 
 
 def test_describe_marks_which_purposes_use_an_alias(llm):

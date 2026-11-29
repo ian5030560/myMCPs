@@ -196,6 +196,16 @@ async def test_list_models_says_which_models_read_video(make_ctx, ffmpeg):
     assert "video_input" in flash["abilities"]
 
 
+async def test_list_models_shows_abilities_of_a_watch_model_given_as_a_plain_string(
+        make_ctx, ffmpeg):
+    ctx = make_ctx(server=VideoServer.spec, ffmpeg=ffmpeg,
+                   sections={"video": {"watch_model": "gemini/gemini-2.5-flash"}})
+    async with Client(VideoServer(ctx).mcp) as client:
+        result = await client.call_tool("list_models", {})
+    watch = next(p for p in result.structured_content["purposes"] if p["purpose"] == "watch")
+    assert "video_input" in watch["abilities"]
+
+
 def test_the_startup_check_warns_only_about_models_known_not_to_read_video(make_ctx):
     def warnings(model):
         ctx = make_ctx(server=VideoServer.spec, sections={"video": {"watch_model": model}})

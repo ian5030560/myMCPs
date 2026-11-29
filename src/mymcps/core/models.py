@@ -149,15 +149,17 @@ class ModelRegistry:
         used: dict[str, list[str]] = {}
         for purpose in self._server.purposes:
             name = section.model_for(purpose)
-            purposes.append({
+            entry = {
                 "purpose": purpose.name,
                 "field": purpose.field,
                 "summary": purpose.summary,
                 "configured": bool(name),
                 "model": name or "not configured",
-            })
+            }
             if name:
+                entry["abilities"] = self._abilities_of(self.resolve_model(name))
                 used.setdefault(name, []).append(purpose.name)
+            purposes.append(entry)
         models = []
         for alias, spec in self._settings.models.items():
             resolved = self.resolve_model(alias)
@@ -167,11 +169,15 @@ class ModelRegistry:
                 "provider": resolved.provider.name,
                 "vendor": resolved.vendor,
                 "key_configured": self.key_configured(resolved),
-                "abilities": sorted(known) if (known := resolved.abilities()) is not None
-                else "unknown",
+                "abilities": self._abilities_of(resolved),
                 "used_for": used.get(alias, []),
             })
         return {"purposes": purposes, "models": models}
+
+    @staticmethod
+    def _abilities_of(resolved: ResolvedModel) -> list[str] | str:
+        known = resolved.abilities()
+        return sorted(known) if known is not None else "unknown"
 
     def _provider_for(self, spec: ModelSpec, vendor: str) -> ResolvedProvider:
         """The explicit link, else the provider named after the vendor, else LiteLLM's default."""
