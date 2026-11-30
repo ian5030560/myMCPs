@@ -29,7 +29,7 @@ gen_model  = "openai/gpt-image-2"
 
 [audio]
 listen_model     = "gemini/gemini-3.8-flash"
-transcribe_model = "openai/whisper-1"
+transcribe_model = "gemini/gemini-3.5-transcribe"
 
 [video]
 watch_model = "gemini/gemini-3.8-flash"
