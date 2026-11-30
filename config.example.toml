@@ -49,10 +49,10 @@ edit_model = "gpt-image"                    # edit_image
 # output_dir = "D:/ai-images"             # this server's output folder (overrides the one above)
 
 [video]
-watch_model = "gemini/gemini-2.5-flash"     # summaries, Q&A, timestamped analysis
+watch_model = "gemini/gemini-3.8-flash"     # summaries, Q&A, timestamped analysis
 
 [audio]
-listen_model     = "gemini/gemini-2.5-flash"   # Q&A, summary, translation
+listen_model     = "gemini/gemini-3.8-flash"   # Q&A, summary, translation
 transcribe_model = "openai/whisper-1"          # speech to text
 
 # ───── 5. Other layers (separate files, same format) ─────

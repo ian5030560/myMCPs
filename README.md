@@ -35,21 +35,34 @@ transcribe_model = "openai/whisper-1"
 watch_model = "gemini/gemini-3.8-flash"
 ```
 
-**3. Register a server** with your agent, using absolute paths and your key:
+The model names are examples: use ones your account can access. Give each provider its key in the
+same file (or set the standard variable, such as `GEMINI_API_KEY`, as an environment variable):
+
+```toml
+[providers.gemini]
+api_key = "..."
+```
+
+**3. Register a server** with your agent. Use the full path to the command: if you installed into a
+virtual environment, a bare `mymcps-video` is not on the agent's `PATH`. `--scope user` makes it
+available in every project (the default covers only the current one):
 
 ```bash
-claude mcp add video -e GEMINI_API_KEY=... -- mymcps-video
+claude mcp add --scope user video -- C:/path/to/.venv/Scripts/mymcps-video.exe
 ```
+
+On macOS and Linux that is `/path/to/.venv/bin/mymcps-video`. Keep keys out of the command (`-e KEY=...`
+would store them in plain text in `~/.claude.json`); the config file above is enough.
 
 <details>
 <summary>Claude Desktop, Codex, remote use</summary>
 
-Claude Desktop (`claude_desktop_config.json`):
+Use the full path to the command here too. Claude Desktop (`claude_desktop_config.json`):
 
 ```json
 {
   "mcpServers": {
-    "video": { "command": "mymcps-video", "env": { "GEMINI_API_KEY": "..." } }
+    "video": { "command": "C:/path/to/.venv/Scripts/mymcps-video.exe" }
   }
 }
 ```
@@ -58,13 +71,13 @@ Codex (`~/.codex/config.toml`):
 
 ```toml
 [mcp_servers.video]
-command = "mymcps-video"
-env = { GEMINI_API_KEY = "..." }
+command = "C:/path/to/.venv/Scripts/mymcps-video.exe"
 ```
 
-Over HTTP: `mymcps-video --http --host 127.0.0.1 --port 8702`. This has **no authentication and no
-folder restriction**: anyone who can reach the port can make it read files. Keep it on localhost or
-behind a proxy that authenticates.
+Over HTTP (`mymcps-video --http --port 8702`) there is **no authentication and no folder
+restriction**: anyone who can reach the port can make the server read your files. Use the default
+stdio unless you really need HTTP, and then keep it on localhost or behind a proxy that
+authenticates.
 
 </details>
 
