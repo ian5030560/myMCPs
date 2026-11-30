@@ -28,8 +28,8 @@ pip install -c https://raw.githubusercontent.com/ian5030560/myMCPs/main/requirem
 gen_model  = "openai/gpt-image-2"
 
 [audio]
-listen_model     = "gemini/gemini-3.8-flash"
-transcribe_model = "openai/whisper-1"
+listen_model     = "gemini/gemini-3.8-flash"       # a chat model that hears audio
+transcribe_model = "gemini/gemini-3.5-transcribe"  # a transcription model, not the chat model above
 
 [video]
 watch_model = "gemini/gemini-3.8-flash"
