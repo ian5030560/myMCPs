@@ -51,8 +51,8 @@ PROJECT_MODEL_FIELDS = frozenset({"model", "provider"})
 
 
 # Names from the earlier layout. They are not accepted any more; an error that meets one says what
-# replaced it and points to the README ("Migrating"), so nothing fails mysteriously.
-MIGRATION_POINTER = "See \"Migrating\" in the README."
+# replaced it, so nothing fails mysteriously.
+LEGACY_NOTE = "Names from the earlier layout are no longer accepted."
 LEGACY_SECTIONS = {
     "image_gen": "image", "video_watch": "video", "audio_listen": "audio",
 }
@@ -513,7 +513,7 @@ class SettingsLoader:
         else:
             head = "unknown field."
         if field in LEGACY_FIELDS:
-            head += f" This was an old setting; {LEGACY_FIELDS[field]}. {MIGRATION_POINTER}"
+            head += f" This was an old setting; {LEGACY_FIELDS[field]}. {LEGACY_NOTE}"
         if options:
             head += f" Valid fields here: {', '.join(options)}."
         return self._line(path, section, field, head)
@@ -524,5 +524,5 @@ class SettingsLoader:
         head = f"unknown section; did you mean [{near[0]}]?" if near else "unknown section."
         if name in LEGACY_SECTIONS:
             head = (f"unknown section; the server was renamed, use [{LEGACY_SECTIONS[name]}]. "
-                    f"{MIGRATION_POINTER}")
+                    f"{LEGACY_NOTE}")
         return f"{path}: [{name}]: {head} Sections are named after servers: {', '.join(options)}."

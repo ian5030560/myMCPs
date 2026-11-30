@@ -95,9 +95,10 @@ class BaseMediaServer(ABC):
         # Per-field environment variables of the earlier layout no longer do anything.
         old_env = legacy_environment(os.environ)
         if old_env:
-            log.warning("%s: ignoring %s: settings come from config files only, and the only "
-                        "environment variable read is MYMCPS_CONFIG. See \"Migrating\" in the "
-                        "README.", cls.spec.command, ", ".join(old_env))
+            log.warning("%s: ignoring %s: per-field environment variables of the earlier layout "
+                        "are no longer read; settings come from config files only, and the only "
+                        "environment variable read is MYMCPS_CONFIG.",
+                        cls.spec.command, ", ".join(old_env))
         # A model that is clearly the wrong kind is worth a warning; the server still starts.
         for warning in ctx.models.check_purposes():
             log.warning("%s: %s", cls.spec.command, warning)

@@ -672,7 +672,7 @@ def test_the_capabilities_field_is_gone(problems):
 ])
 def test_an_old_server_name_says_what_replaced_it(problems, old, new):
     [problem] = problems(f"[{old}]\ndefault_model = 'x'\n")
-    assert f"[{old}]" in problem and new in problem and "Migrating" in problem
+    assert f"[{old}]" in problem and new in problem and "earlier layout" in problem
 
 
 @pytest.mark.parametrize("text,field,hint", [
@@ -690,12 +690,12 @@ def test_an_old_setting_says_what_replaced_it(problems, text, field, hint):
     known = KNOWN | {"audio"}
     [problem] = problems(text, server=ServerSpec("audio", purposes=(
         Purpose("transcribe", "t"),)) if text.startswith("[audio]") else server, known=known)
-    assert field in problem and hint in problem and "Migrating" in problem
+    assert field in problem and hint in problem and "earlier layout" in problem
 
 
 def test_settings_that_were_never_old_names_do_not_get_the_pointer(problems):
     [problem] = problems("output_dr = 'x'")
-    assert "Migrating" not in problem
+    assert "earlier layout" not in problem
 
 
 def test_old_settings_environment_variables_are_reported():

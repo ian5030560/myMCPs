@@ -217,6 +217,6 @@ def test_old_settings_environment_variables_are_warned_about_and_ignored(
     monkeypatch.setattr(ImageServer, "run", lambda self, **kw: None)
     with caplog.at_level(logging.WARNING, logger="mymcps.core.server"):
         ImageServer.main(["--config", str(config)])
-    assert "MYMCPS_OUTPUT_DIR" in caplog.text and "Migrating" in caplog.text
+    assert "MYMCPS_OUTPUT_DIR" in caplog.text and "earlier layout" in caplog.text
     assert "/somewhere" not in caplog.text            # the name is shown, never the value
     assert capsys.readouterr().out == ""
