@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 One Python package, `mymcps`, that ships several independent MCP servers (today `image`, `video`, `audio`, started with `mymcps-image` and so on; all three have real tools). All model calls go through LiteLLM. MCP SDK is `mcp` 2.x (`MCPServer` from `mcp.server.mcpserver`, snake_case result fields such as `is_error`).
 
-**Configuration** follows `.scratch/config-file/spec.md` (implemented; tickets in `.scratch/config-file/issues/`): servers `image`/`video`/`audio` started with `mymcps-<name>`; one `<purpose>_model` per job and no built-in default models; providers (connection details, with a vendor) and model aliases; a single `api_key` field and `${NAME}` variables; strict validation scoped to the running server; layered files (shared, server file, `--project-config` layer); model abilities derived from LiteLLM's table, never declared; servers with no purposes read no model settings. The only environment variable is `MYMCPS_CONFIG`. Names from the earlier layout are rejected with a pointer to the README's "Migrating" section (`LEGACY_*` in `core/config.py`). Read the spec and `docs/adr/` before changing config or core behaviour.
+**Configuration** follows `.scratch/config-file/spec.md` (implemented; tickets in `.scratch/config-file/issues/`): servers `image`/`video`/`audio` started with `mymcps-<name>`; one `<purpose>_model` per job and no built-in default models; providers (connection details, with a vendor) and model aliases; a single `api_key` field and `${NAME}` variables; strict validation scoped to the running server; layered files (shared, server file, `--project-config` layer); model abilities derived from LiteLLM's table, never declared; servers with no purposes read no model settings. The only environment variable is `MYMCPS_CONFIG`. Names from the earlier layout are rejected with an error that says what replaced them (`LEGACY_*` in `core/config.py`). Read the spec and `docs/adr/` before changing config or core behaviour.
 
 ## Commands
 
@@ -30,7 +30,7 @@ mymcps-image --http --port 8701                # Streamable HTTP (8701/8702/8703
 
 Linux on another Python: `$env:PYTHON_VERSION = "3.10"; docker compose run --rm --build test`. Add `--progress plain` to `docker compose build` to see pip output.
 
-Dependencies: `requirements.txt` pins every runtime dependency (used as a pip constraints file, no hashes). LiteLLM is pinned to an exact version on purpose (ADR 0003). To change a dependency: `pip-compile pyproject.toml --extra all --strip-extras -o requirements.txt --upgrade-package <name>`, review the diff, install into a clean venv and check `site-packages` for unexpected `.pth` files (README "Security").
+Dependencies: `requirements.txt` pins every runtime dependency (used as a pip constraints file, no hashes). LiteLLM is pinned to an exact version on purpose (ADR 0003). To change a dependency: `pip-compile pyproject.toml --extra all --strip-extras -o requirements.txt --upgrade-package <name>`, review the diff, install into a clean venv and check `site-packages` for unexpected `.pth` files (a malicious package can run code at every Python start through a `.pth` file). `pip` does not verify hashes in a constraints file, and `requirements.txt` is generated on Windows, so a package needed only on macOS or Linux would resolve to its latest version there.
 
 ## Architecture
 
