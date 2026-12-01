@@ -90,3 +90,7 @@ class VideoServer(BaseMediaServer):
 
 
 main = VideoServer.main
+
+
+if __name__ == "__main__":
+    main()

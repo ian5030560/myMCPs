@@ -133,3 +133,7 @@ class ImageServer(BaseMediaServer):
 
 
 main = ImageServer.main
+
+
+if __name__ == "__main__":
+    main()
