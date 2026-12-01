@@ -2,6 +2,18 @@
 
 Issues and specs for this repo live as markdown files in `.scratch/`.
 
+## Exception: MCP Bundle uses GitHub Issues
+
+Tickets for the MCP Bundle feature (`.scratch/mcpb/spec.md`) live on GitHub Issues in `ian5030560/myMCPs`, not in `.scratch/`. The repo is public, so never put keys, personal paths or private details in an issue.
+
+- **Publish**: `gh issue create` with the labels `mcpb` and one triage label (the same five role strings as `triage-labels.md`, created in the repo). Write the body in Traditional Chinese, same template as local tickets (what to build, acceptance criteria), no file paths or code snippets.
+- **Blocking**: use GitHub's native dependencies (`gh api -X POST repos/ian5030560/myMCPs/issues/<N>/dependencies/blocked_by -F issue_id=<database id of the blocker>`), and also list the blockers under a "Blocked by" heading.
+- **Fetch a ticket**: `gh issue view <N>`. The frontier is the open `mcpb` issues whose blockers are all closed.
+- **Resolve**: close the issue (a commit footer `Resolves: #<N>` closes it when pushed). Never create `.scratch/mcpb/issues/`.
+- **Spec and research** stay in `.scratch/mcpb/` and `.scratch/research/`.
+
+Every other feature keeps using local files, as below.
+
 ## Conventions
 
 - One feature per directory: `.scratch/<feature-slug>/`

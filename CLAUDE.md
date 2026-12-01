@@ -87,7 +87,7 @@ Whenever you finish an implementation (a spec, tickets, code, tests, docs), end 
 
 ### Issue tracker
 
-Issues and specs are local markdown files under `.scratch/`, tracked in git. See `docs/agents/issue-tracker.md`.
+Issues and specs are local markdown files under `.scratch/`, tracked in git. **Exception: the MCP Bundle feature (label `mcpb`) keeps its tickets on GitHub Issues** (`ian5030560/myMCPs`, use `gh`); never create `.scratch/mcpb/issues/` files. Its spec stays in `.scratch/mcpb/spec.md`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
