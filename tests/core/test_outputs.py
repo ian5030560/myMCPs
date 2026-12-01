@@ -19,7 +19,7 @@ def png(size=(1000, 500)) -> bytes:
 
 def test_default_dir_is_system_temp():
     d = OutputManager(Settings(), "image").directory()
-    assert d == Path(tempfile.gettempdir()) / "mymcps" / "image" and d.is_dir()
+    assert d == (Path(tempfile.gettempdir()) / "mymcps" / "image").resolve() and d.is_dir()
 
 
 def test_priority_section_then_global(tmp_path):

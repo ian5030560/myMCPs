@@ -313,17 +313,21 @@ def test_relative_paths_are_relative_to_the_file_they_are_written_in(home, proje
 
 def test_the_sections_output_dir_beats_the_top_level_one_whichever_layer_set_it(
         home, project, load, tmp_path):
-    write(home, "config.toml", "[image]\noutput_dir = '/from/section'\n")
+    # Absolute paths built from tmp_path: "/x" has no drive, so its meaning would depend on
+    # which drive the file and the working directory are on (they differ on CI runners).
+    section_dir = (tmp_path / "from-section").resolve()
+    write(home, "config.toml", f"[image]\noutput_dir = '{section_dir.as_posix()}'\n")
     write(project, "image.toml", "output_dir = '/from/project/top'\n")
     settings = load(project=project / "image.toml").settings
     base = OutputManager(settings, "image").base_directory()
-    assert base == Path("/from/section").resolve()
+    assert base == section_dir
 
 
-def test_output_folder_falls_back_to_the_top_level_then_temp(home, load):
+def test_output_folder_falls_back_to_the_top_level_then_temp(home, load, tmp_path):
     import tempfile
-    write(home, "config.toml", "output_dir = '/top'\n")
-    assert OutputManager(load().settings, "image").base_directory() == Path("/top").resolve()
+    top = (tmp_path / "top").resolve()
+    write(home, "config.toml", f"output_dir = '{top.as_posix()}'\n")
+    assert OutputManager(load().settings, "image").base_directory() == top
     (home / "config.toml").unlink()
     assert OutputManager(load().settings, "image").base_directory() == (
         Path(tempfile.gettempdir()) / "mymcps" / "image").resolve()
