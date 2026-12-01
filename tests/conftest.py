@@ -1,9 +1,19 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from mymcps.core.config import Settings
 from mymcps.core.llm import LLMClient
+
+
+@pytest.fixture(autouse=True)
+def _isolated_home(tmp_path_factory, monkeypatch):
+    """Nothing in the suite may read the developer's own ~/.mymcps. A test that needs a home
+    with files in it sets its own (see the `home` fixture in test_layers.py)."""
+    folder = tmp_path_factory.mktemp("home")
+    monkeypatch.setattr(Path, "home", lambda: folder)
 
 
 class FakeLiteLLM:
