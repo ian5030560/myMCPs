@@ -26,6 +26,7 @@ jobs:
           cache-dependency-path: requirements.txt
       # Always through the constraints file, so CI installs exactly the pinned versions (ADR 0003).
       - run: pip install -c requirements.txt -e ".[all,dev]"
-      - run: pip check
+      # No `pip check` here: the runner's own pipx conflicts with the pinned filelock and fails
+      # it. The Docker build (docker/Dockerfile) runs it in a clean image.
       - run: ruff check .
       - run: pytest -q
