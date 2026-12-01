@@ -53,7 +53,7 @@ watch_model = "gemini/gemini-3.8-flash"     # summaries, Q&A, timestamped analys
 
 [audio]
 listen_model     = "gemini/gemini-3.8-flash"   # Q&A, summary, translation
-transcribe_model = "gemini/gemini-3.5-transcribe"   # speech to text
+transcribe_model = "openai/whisper-1"          # speech to text
 
 # ───── 5. Other layers (separate files, same format) ─────
 # ~/.mymcps/image.toml: a server file, layered over this one for that server only. It may hold
