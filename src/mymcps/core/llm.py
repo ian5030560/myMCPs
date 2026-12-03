@@ -57,6 +57,15 @@ _ERROR_MAP = {
 }
 
 
+# Image calls can be slow, never unbounded, and never retried behind our back: a retry the vendor
+# bills is a second image the agent knows nothing about. A model's `extra` settings may override.
+_IMAGE_CALL = {"timeout": 600, "max_retries": 0}
+
+
+def _image_call(model: ResolvedModel, kw: dict[str, Any]) -> dict[str, Any]:
+    return {**_IMAGE_CALL, **model.call_kwargs(), **kw}
+
+
 class LLMClient:
     def __init__(self, module: Any | None = None):
         self._injected = module
@@ -139,14 +148,14 @@ class LLMClient:
                              **kw: Any) -> list[GeneratedImage]:
         with self._guard(model):
             response = await self._module.aimage_generation(
-                model=model.model, prompt=prompt, **model.call_kwargs(), **kw)
+                model=model.model, prompt=prompt, **_image_call(model, kw))
         return images_from(response)
 
     async def edit_image(self, model: ResolvedModel, image: Any, prompt: str,
                          **kw: Any) -> list[GeneratedImage]:
         with self._guard(model):
             response = await self._module.aimage_edit(
-                model=model.model, image=image, prompt=prompt, **model.call_kwargs(), **kw)
+                model=model.model, image=image, prompt=prompt, **_image_call(model, kw))
         return images_from(response)
 
     async def transcribe(self, model: ResolvedModel, file: Any, **kw: Any) -> Transcription:

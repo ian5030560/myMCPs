@@ -54,6 +54,10 @@ _Avoid_: Path variable, placeholder, macro
 A black-and-white image the same shape as the image being edited; white marks the area to change and black the area to keep.
 _Avoid_: Stencil, alpha map
 
+**Job**:
+One image generation or edit running in the background. The tool answers at once with the job's id, and `check_generation_status` reports whether it is running, completed (with the images), failed (with the reason) or interrupted (the server that ran it stopped). The same request sent again within a few minutes is the same job.
+_Avoid_: Task (a different feature of the MCP protocol), request
+
 ### Audio
 
 **Transcript**:

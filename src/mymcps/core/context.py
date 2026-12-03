@@ -8,6 +8,7 @@ from pathlib import Path
 from .config import Settings, SettingsLoader
 from .ffmpeg import FFmpeg
 from .inputs import InputResolver
+from .jobs import DEFAULT_WINDOW, JobManager
 from .llm import LLMClient
 from .models import ModelRegistry
 from .outputs import OutputManager
@@ -41,6 +42,13 @@ class AppContext:
             inputs=inputs,
             outputs=OutputManager(settings, server.name),
         )
+
+    @cached_property
+    def jobs(self) -> JobManager:
+        """Created on first use; only servers with long model calls start jobs."""
+        minutes = self.settings.section(self.server.name).option("duplicate_window_minutes")
+        window = minutes * 60 if minutes else DEFAULT_WINDOW
+        return JobManager(self.outputs.base_directory, window=window)
 
     @cached_property
     def ffmpeg(self) -> FFmpeg:

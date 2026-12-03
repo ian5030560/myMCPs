@@ -58,7 +58,8 @@ async def test_remove_background(ctx, fake_litellm, photo):
     paths = await StabilityEditor(ctx).run("remove_background", str(photo), prompt="ignored")
     kw = fake_litellm.calls[0][1]
     assert kw["model"] == "stability/remove-background" and kw["prompt"] == ""
-    assert set(kw) == {"model", "image", "prompt", "drop_params"}     # nothing extra is sent
+    assert set(kw) == {"model", "image", "prompt", "drop_params",
+                       "timeout", "max_retries"}                  # nothing else is sent
     assert paths[0].name.startswith("stab-remove_background-")
 
 
@@ -103,7 +104,7 @@ async def test_an_alias_called_stability_is_just_an_alias(make_ctx, fake_litellm
     ctx = make_ctx(models={"stability": {"model": "openai/other", "extra": {"timeout": 1}}})
     fake_litellm.response = image_response(png_bytes())
     await StabilityEditor(ctx).run("upscale_fast", str(photo))
-    assert "timeout" not in fake_litellm.calls[0][1]
+    assert fake_litellm.calls[0][1]["timeout"] == 600       # the alias's own `extra` is not used
 
 
 async def test_a_bad_output_dir_is_rejected_before_any_model_call(ctx, fake_litellm, photo):

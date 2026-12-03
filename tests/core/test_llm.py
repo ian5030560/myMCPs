@@ -27,7 +27,17 @@ async def test_call_kwargs_are_forwarded(llm, fake_litellm):
     name, kw = fake_litellm.calls[0]
     assert out == [] and name == "aimage_generation"
     assert kw == {"model": "openai/gpt-image-1", "prompt": "a cat", "api_base": "http://x",
-                  "timeout": 3, "n": 2}
+                  "timeout": 3, "max_retries": 0, "n": 2}
+
+
+async def test_image_calls_have_an_explicit_timeout_and_never_retry_by_themselves(
+        llm, fake_litellm):
+    """A hidden retry is a second bill; a job is allowed to be slow, not to be unbounded."""
+    m = resolved(llm)
+    await llm.generate_image(m, "a cat")
+    await llm.edit_image(m, b"img", "edit")
+    for _, kw in fake_litellm.calls:
+        assert kw["timeout"] == 600 and kw["max_retries"] == 0
 
 
 async def test_other_calls(llm, fake_litellm):

@@ -7,7 +7,8 @@ async def test_forwards_only_given_params(ctx, fake_litellm):
     paths = await ImageGenerator(ctx).generate("a cat")
     name, kw = fake_litellm.calls[0]
     assert name == "aimage_generation"
-    assert kw == {"model": "openai/gpt-image-2", "prompt": "a cat", "drop_params": True}
+    assert kw == {"model": "openai/gpt-image-2", "prompt": "a cat", "drop_params": True,
+                  "timeout": 600, "max_retries": 0}
     assert len(paths) == 1 and paths[0].exists()
 
 

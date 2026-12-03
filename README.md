@@ -87,11 +87,16 @@ authenticates.
 
 | Tool | |
 |---|---|
-| `generate_image` | Text to image. Options: `n`, `size`, `quality`. |
-| `edit_image` | Edit an image, optionally with a `mask` and extra `references`. |
+| `generate_image` | Text to image. Options: `n`, `size`, `quality`. Starts a background job and answers at once with a job id. |
+| `edit_image` | Edit an image, optionally with a `mask` and extra `references`. Also a background job. |
+| `check_generation_status` | Reports on a job: running, completed (paths and a preview of each image), failed (why) or interrupted. |
 | `stability_edit` | Stability operations such as `remove_background`, `erase`, `outpaint` and upscaling. Shown only when a Stability key is set. |
 
-Results are saved to the output folder, and the tool returns the paths plus a small preview.
+Image generation can take from seconds to a few minutes, longer than some clients wait for a tool, so
+`generate_image` and `edit_image` answer at once with a job id and `check_generation_status` returns
+the result. Sending the same request again within 10 minutes (`duplicate_window_minutes` in `[image]`)
+returns the same job instead of paying twice. Results are saved to the output folder, and a finished
+job returns the paths plus a small preview.
 A mask is a black-and-white image: **white = change, black = keep**, for every provider.
 
 ### Audio

@@ -12,7 +12,7 @@ def tool_names(tools):
 async def test_tools_without_stability_key(make_ctx):
     async with Client(ImageServer(make_ctx(environ={})).mcp) as client:
         assert tool_names(await client.list_tools()) == {
-            "list_models", "generate_image", "edit_image"}
+            "list_models", "generate_image", "edit_image", "check_generation_status"}
 
 
 async def test_stability_tool_appears_with_a_key_on_the_stability_provider(make_ctx):
@@ -41,11 +41,14 @@ async def test_stability_tool_appears_with_a_key(make_ctx):
         assert "search_and_replace" in tool.description
 
 
-async def test_generate_image_returns_paths_and_a_preview(make_ctx, fake_litellm):
+async def test_a_finished_job_returns_paths_and_a_preview(make_ctx, fake_litellm):
     fake_litellm.response = image_response(png_bytes((300, 200)))
     ctx = make_ctx()
     async with Client(ImageServer(ctx).mcp) as client:
-        result = await client.call_tool("generate_image", {"prompt": "a cat"})
+        started = await client.call_tool("generate_image", {"prompt": "a cat"})
+        job_id = started.content[0].text.split("job ")[1][:12]
+        await ctx.jobs.settle()
+        result = await client.call_tool("check_generation_status", {"job_id": job_id})
     assert not result.is_error
     texts = [c for c in result.content if isinstance(c, TextContent)]
     images = [c for c in result.content if isinstance(c, ImageContent)]
@@ -73,9 +76,11 @@ async def test_descriptions_explain_masks_and_sizes(make_ctx):
 
 async def test_output_dir_argument_saves_into_a_subfolder(make_ctx, fake_litellm, tmp_path):
     fake_litellm.response = image_response(png_bytes())
-    async with Client(ImageServer(make_ctx()).mcp) as client:
+    ctx = make_ctx()
+    async with Client(ImageServer(ctx).mcp) as client:
         result = await client.call_tool(
             "generate_image", {"prompt": "a cat", "output_dir": "logos"})
+        await ctx.jobs.settle()
     assert not result.is_error
     saved = list((tmp_path / "out" / "logos").glob("img-*.png"))
     assert len(saved) == 1
@@ -104,6 +109,7 @@ async def test_gen_model_and_edit_model_are_used_by_their_tools(
     async with Client(ImageServer(ctx).mcp) as client:
         await client.call_tool("generate_image", {"prompt": "a cat"})
         await client.call_tool("edit_image", {"image": str(photo), "prompt": "make it night"})
+        await ctx.jobs.settle()
     models = [kw["model"] for _, kw in fake_litellm.calls]
     assert models == ["openai/gen-x", "gemini/edit-y"]
 
@@ -138,11 +144,13 @@ async def test_only_the_unconfigured_purpose_fails(make_ctx, fake_litellm, photo
 async def test_passing_model_works_even_when_the_purpose_is_unconfigured(
         make_ctx, fake_litellm, photo):
     fake_litellm.response = image_response(png_bytes())
-    async with Client(ImageServer(make_ctx(sections={})).mcp) as client:
+    ctx = make_ctx(sections={})
+    async with Client(ImageServer(ctx).mcp) as client:
         gen = await client.call_tool(
             "generate_image", {"prompt": "a cat", "model": "openai/gpt-image-2"})
         edit = await client.call_tool(
             "edit_image", {"image": str(photo), "prompt": "x", "model": "gemini/some-model"})
+        await ctx.jobs.settle()
     assert not gen.is_error and not edit.is_error
     assert [kw["model"] for _, kw in fake_litellm.calls] == [
         "openai/gpt-image-2", "gemini/some-model"]

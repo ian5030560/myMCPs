@@ -27,7 +27,7 @@ edit_model = "gemini/gemini-3.1-flash-image"
 | ID | 檢查 | 步驟／輸入 | 預期 | 需求 |
 |---|---|---|---|---|
 | #1 | 啟動 | 用範本設定檔啟動伺服器，看 stderr 與 stdout | stderr 列出載入的檔案；stdout 沒有雜訊；不出現 Traceback | 無 |
-| #2 | 沒有 Stability 金鑰時的工具清單 | `tools/list` | 只有 `list_models`、`generate_image`、`edit_image` | 無 |
+| #2 | 沒有 Stability 金鑰時的工具清單 | `tools/list` | 只有 `list_models`、`generate_image`、`edit_image`、`check_generation_status` | 無 |
 | #3 | `list_models` | 呼叫 `list_models` | 兩個用途顯示設定的模型；沒有金鑰或端點 | 無 |
 | #4 | 設定檔有誤 | 把區段寫成 `[imgae]` 後啟動 | 啟動失敗，stderr 指出檔案、區段與欄位，客戶端看到「Connection closed」 | 無 |
 | #5 | 用途設到不支援的模型 | 把 `gen_model` 設成 `gpt-4o` 後啟動 | 啟動時警告，伺服器照常啟動 | 無 |
@@ -40,6 +40,8 @@ edit_model = "gemini/gemini-3.1-flash-image"
 | #7 | `output_dir` 不合法時在呼叫前被拒絕 | 對 `generate_image`、`edit_image` 傳 `output_dir="/tmp/x"` 與 `"../x"`，不設任何金鑰 | 被拒絕，訊息說明 `output_dir` 的問題，而不是缺金鑰；**而且不應已經花錢** | 無 |
 
 ### `generate_image`
+
+`generate_image` 與 `edit_image` 是背景工作：呼叫立刻回傳工作編號，圖片要用 `check_generation_status` 取得（見下方「背景工作」）。下表中「回傳路徑與預覽」指的是**完成後的查詢結果**。
 
 | ID | 檢查 | 步驟／輸入 | 預期 | 需求 |
 |---|---|---|---|---|
@@ -80,6 +82,19 @@ edit_model = "gemini/gemini-3.1-flash-image"
 | #32 | 放大 | `upscale_fast`、`upscale_conservative` | 成功，解析度提高 | `STABILITY_API_KEY`、會計費 |
 | #33 | Stability 走代理端點 | `[providers.stability]` 指向代理端點 | 請求確實走代理 | `STABILITY_API_KEY`、會計費 |
 
+### 背景工作（`check_generation_status`）
+
+| ID | 檢查 | 步驟／輸入 | 預期 | 需求 |
+|---|---|---|---|---|
+| #37 | 呼叫立刻回傳 | Gemini 模型，`generate_image` 的 `prompt=cat`，計時 | 一兩秒內回傳含工作編號的說明文字，不是圖片 | `GEMINI_API_KEY`、會計費 |
+| #38 | 輪詢到完成 | 依說明每 20 秒左右呼叫 `check_generation_status` | 先 `running`（含秒數），完成後回傳路徑與預覽；檔案可開啟 | `GEMINI_API_KEY`、會計費 |
+| #39 | 在 Claude Desktop 聊天分頁走完整流程 | 請 Claude 產一張慢圖（不要用遠端裝置） | Claude 照說明輪詢、不重送，最後在對話裡看到圖 | `GEMINI_API_KEY`、會計費 |
+| #40 | 同樣的請求不重複計費 | 圖還在生成時，再用完全相同的參數呼叫 `generate_image` | 回傳同一個工作編號，說明沒有送出新請求；供應商帳單只有一張圖 | `GEMINI_API_KEY`、會計費 |
+| #41 | 伺服器重啟後查詢 | 圖還在生成時關閉並重開伺服器，再查舊編號 | 回覆 `interrupted`，指出輸出資料夾；重啟前已完成的編號仍可取得圖片 | `GEMINI_API_KEY`、會計費 |
+| #42 | 輸出資料夾裡的紀錄 | 看輸出資料夾 | 有隱藏的 `.jobs` 資料夾，每個工作一個小 JSON，只有編號、請求雜湊、時間、檔案路徑與（失敗時）供應商的錯誤文字，沒有金鑰；完成超過 24 小時的紀錄被清掉 | 無 |
+| #43 | 明確的逾時與不重試被真實 LiteLLM 接受 | 對 Gemini、OpenAI、Stability 各出一張圖（或 `edit_image`） | 不出現「unexpected keyword」或參數錯誤；Stability 路徑也成功 | `GEMINI_API_KEY`、`OPENAI_API_KEY`、`STABILITY_API_KEY`、會計費 |
+| #44 | 未知編號 | `check_generation_status` 給 `job_id="000000000000"` | 說明沒有這個工作，並指出輸出資料夾；不是錯誤堆疊 | 無 |
+
 ### Provider 與金鑰路由
 
 #34 與 #35 不需要真的 OpenAI 金鑰：起一個假的本機 HTTP 服務，只印出請求標頭，用假金鑰測路由即可。
@@ -96,6 +111,7 @@ edit_model = "gemini/gemini-3.1-flash-image"
 2. Stability 金鑰：#11 → #19 → #25～#33。
 3. 假的本機服務驗證 #34、#35。
 4. 取得 OpenAI 金鑰後補 #13、#23、#24。
+5. 背景工作：#44 → #37 → #38 → #40 → #41 → #42；#39 在 Claude Desktop 聊天分頁做；#43 在三家各出一張。
 
 不需要金鑰的項目（需求為「無」）隨時可以跑，不會花錢。
 

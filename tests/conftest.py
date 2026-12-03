@@ -44,6 +44,9 @@ class FakeLiteLLM:
         # raise. Lets a test give each call of a multi-call tool its own outcome.
         self.queue: list = []
         self.uploads: list[bytes] = []          # the content of each acreate_file call
+        # Set to an asyncio.Event to hold every call after it is recorded until the test sets it:
+        # how a test makes a model "slow" without sleeping.
+        self.gate = None
 
     def get_llm_provider(self, model):
         provider = model.split("/", 1)[0] if "/" in model else "openai"
@@ -52,6 +55,8 @@ class FakeLiteLLM:
 
     async def _record(self, name, **kw):
         self.calls.append((name, kw))
+        if self.gate is not None:
+            await self.gate.wait()
         if self.queue:
             item = self.queue.pop(0)
             if isinstance(item, Exception):
