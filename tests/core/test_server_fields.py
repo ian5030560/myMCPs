@@ -35,7 +35,8 @@ def test_a_bad_value_is_reported_with_its_file_section_and_field(tmp_path, value
     problem = err.value.problems[0]
     assert "config.toml" in problem and "[demo]" in problem and "limit" in problem
     if value != "0":            # "greater than 0" names the number 0 by itself
-        assert value.strip("'") not in problem      # the value itself is never repeated
+        # the value itself is never repeated (the tmp path may contain it, so leave it out)
+        assert value.strip("'") not in problem.replace(str(tmp_path), "")
 
 
 def test_a_field_another_server_declares_is_unknown_here(tmp_path):
