@@ -105,6 +105,26 @@ edit_model = "gemini/gemini-3.1-flash-image"
 | #35 | 官方金鑰不會送到自架端點 | 同時設 `OPENAI_API_KEY`，呼叫時傳 raw 字串 `openai/...` | 仍走官方端點，**自架端點收不到 OpenAI 金鑰** | 無 |
 | #36 | provider 與別名的 `extra` 衝突 | 兩邊設同一個 `extra` 欄位、不同的值 | 別名的值生效 | 無 |
 
+### MCP Bundle（Claude Desktop）
+
+這一節檢查用 `python bundle/build.py` 打包出的 `.mcpb`，必須在真的 Claude Desktop 上做。每次測試要寫明 Desktop 版本與安裝方式（Microsoft Store 版或一般版）。
+
+| ID | 檢查 | 步驟／輸入 | 預期 | 需求 |
+|---|---|---|---|---|
+| #45 | 安裝 | 在 Claude Desktop 開啟 `.mcpb`（或「設定 → 擴充功能」安裝） | 安裝成功，沒有錯誤；表單有四個欄位：Gemini、OpenAI、Stability 金鑰與設定檔 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #46 | 安裝耗時 | 用碼表，從按下安裝到畫面顯示完成 | 記下秒數（原型只有檔案時間戳估計約 80 秒）；與 #47 分開記錄 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #47 | 第一次啟動耗時 | 安裝後第一次啟動：用碼表量從啟動到 `list_models` 等工具出現；冷的狀態要先刪掉擴充功能資料夾裡的快取 | 記下秒數；超過 60 秒時記下用戶端是否取消啟動、重啟一次後能否恢復；與 #46 分開記錄 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #48 | 實際執行的 uv 指令 | 安裝後看工作管理員或程序命令列，以及擴充功能資料夾 | 指令含 `run --frozen --python 3.10 --extra image --directory <擴充功能資料夾>` 與 `python -m mymcps.image.server`；記下 Desktop 用的 uv 版本 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #49 | 已安裝的 `litellm` 版本 | 在擴充功能資料夾的環境裡查 `litellm` 的版本 | 等於 `requirements.txt` 固定的版本（ADR 0003） | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #50 | 金鑰欄位留空 | 只填 Gemini 金鑰，OpenAI 與 Stability 留空 | `list_models` 顯示其他金鑰缺少；沒有 `stability_edit` 工具；沒有把 `${user_config...}` 字樣當金鑰的跡象 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY` |
+| #51 | 設定檔欄位 | 留空，再改選一個設定檔，各啟動一次 | 留空時讀 `~/.mymcps/config.toml`；選了檔案時讀該檔 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #52 | `list_models` | 在對話中要求列出模型 | 列出 `config.toml` 設定的模型，輸出不含金鑰 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #53 | 本機聊天分頁產圖 | 在本機聊天分頁要求產一張圖 | 取得工作編號、查詢後在對話裡看到圖，沒有重送請求 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
+| #54 | 慢圖（超過 60 秒） | 用較慢的請求（例如較大張或較複雜）產圖，多次直到出現超過 60 秒的一次 | 記下客戶端是否中斷、Claude 是否用工作編號等到完成、有沒有重送 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
+| #55 | 重啟後查詢進行中的工作 | 圖還在生成時關掉 Claude Desktop（或停用再啟用擴充功能），重開後查舊編號 | 回覆 `interrupted` 並指出輸出資料夾；重啟前已完成的編號仍可取得圖片 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
+| #56 | 沒有網路時安裝 | 斷網安裝（先清掉快取），再恢復網路重試 | 錯誤訊息看得懂，不是靜默失敗；恢復網路後可以重試成功 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #57 | 升級覆蓋安裝 | 安裝新版 `.mcpb` 蓋過舊版 | 金鑰與表單值保留，不需要重填 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+
 ## 建議的執行順序
 
 1. Gemini 金鑰：#5、#6 → #10 → #17 → **#18**。
@@ -112,6 +132,7 @@ edit_model = "gemini/gemini-3.1-flash-image"
 3. 假的本機服務驗證 #34、#35。
 4. 取得 OpenAI 金鑰後補 #13、#23、#24。
 5. 背景工作：#44 → #37 → #38 → #40 → #41 → #42；#39 在 Claude Desktop 聊天分頁做；#43 在三家各出一張。
+6. MCP Bundle（在 Claude Desktop）：#45 → #46 → #47 → #48 → #49 → #50～#52 → #53；#54～#57 視情況。
 
 不需要金鑰的項目（需求為「無」）隨時可以跑，不會花錢。
 
@@ -119,4 +140,4 @@ edit_model = "gemini/gemini-3.1-flash-image"
 
 - 各供應商的模型名稱與帳號權限（只能看到實際回應）。
 - `size`、`quality`、`n` 被 LiteLLM 忽略或改寫的方式，要以實際出圖為準。
-- macOS 行為。
+- macOS 行為（bundle 也一樣：沒有 macOS 機器實測；Windows ARM64 同）。
