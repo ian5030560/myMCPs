@@ -1,0 +1,68 @@
+{
+  "manifest_version": "0.4",
+  "name": "mymcps-image",
+  "display_name": "mymcps image",
+  "description": "Generate and edit images with Gemini, OpenAI or Stability AI. Models are chosen in ~/.mymcps/config.toml.",
+  "author": { "name": "ian5030560" },
+  "repository": { "type": "git", "url": "https://github.com/ian5030560/myMCPs" },
+  "license": "MIT",
+  "server": {
+    "type": "uv",
+    "entry_point": "src/mymcps/image/server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--frozen",
+        "--python", "3.10",
+        "--extra", "image",
+        "--directory", "${__dirname}",
+        "python", "-m", "mymcps.image.server"
+      ],
+      "env": {
+        "UV_CACHE_DIR": "${__dirname}/.uv-cache",
+        "GEMINI_API_KEY": "${user_config.gemini_api_key}",
+        "OPENAI_API_KEY": "${user_config.openai_api_key}",
+        "STABILITY_API_KEY": "${user_config.stability_api_key}",
+        "MYMCPS_CONFIG": "${user_config.config_file}"
+      }
+    }
+  },
+  "user_config": {
+    "gemini_api_key": {
+      "type": "string",
+      "title": "Gemini API key",
+      "description": "Optional. Leave empty if you do not use Gemini models.",
+      "sensitive": true,
+      "required": false,
+      "default": ""
+    },
+    "openai_api_key": {
+      "type": "string",
+      "title": "OpenAI API key",
+      "description": "Optional. Leave empty if you do not use OpenAI models.",
+      "sensitive": true,
+      "required": false,
+      "default": ""
+    },
+    "stability_api_key": {
+      "type": "string",
+      "title": "Stability API key",
+      "description": "Optional. Leave empty if you do not use Stability models; the stability_edit tool then stays hidden.",
+      "sensitive": true,
+      "required": false,
+      "default": ""
+    },
+    "config_file": {
+      "type": "file",
+      "title": "Configuration file",
+      "description": "Optional. Leave empty to read ~/.mymcps/config.toml, where you choose your models.",
+      "required": false,
+      "default": ""
+    }
+  },
+  "compatibility": {
+    "platforms": ["win32", "darwin"],
+    "runtimes": { "python": ">=3.10" }
+  }
+}
