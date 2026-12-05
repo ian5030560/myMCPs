@@ -1,11 +1,13 @@
-"""Stage the files of one server's MCP Bundle (.mcpb) into a folder.
+"""Build the MCP Bundle (.mcpb) of one server.
 
-    python bundle/build.py image [--out build/bundle-image]
+    python bundle/build.py image                  stage the files in build/bundle-image
+    python bundle/build.py image --pack           ... then lock, validate and pack them into
+                                                  dist/mymcps-image-<version>.mcpb
 
-The folder holds the source tree, the project file with every dependency pinned exactly as in
-requirements.txt (ADR 0003), a LICENSE, a README and the manifest. Packing it into a .mcpb file
-is a separate step. Nothing is read from outside the repository, so the same commit always gives
-the same folder.
+The staged folder holds the source tree, the project file with every dependency pinned exactly as
+in requirements.txt (ADR 0003), a LICENSE, a README and the manifest. Nothing is read from outside
+the repository, so the same commit always gives the same folder. Packing needs two tools on the
+PATH: uv (makes the lock) and Node's npx (runs the pinned mcpb packer).
 """
 
 from __future__ import annotations
@@ -14,8 +16,15 @@ import argparse
 import json
 import re
 import shutil
+import subprocess
 import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:  # pragma: no cover - the project's baseline is Python 3.10
+    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
 BUNDLE_DIR = Path(__file__).resolve().parent
@@ -24,6 +33,14 @@ BUNDLE_DIR = Path(__file__).resolve().parent
 # virtual environments, tests, earlier builds) cannot get in by accident.
 ROOT_FILES = ("LICENSE", "README.md")
 SKIPPED_IN_SOURCE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.egg-info")
+
+# The packer is pinned like every dependency: the version the prototype used.
+MCPB_VERSION = "2.1.2"
+MCPB = ["npx", "--yes", f"@anthropic-ai/mcpb@{MCPB_VERSION}"]
+TOOLS = {
+    "uv": "uv (https://docs.astral.sh/uv/getting-started/installation/)",
+    "npx": "Node.js, which provides npx (https://nodejs.org/)",
+}
 
 _PIN = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<rest>\S.*)$")
 
@@ -96,18 +113,64 @@ def stage(server: str, destination: Path) -> Path:
     return destination
 
 
+def _run(command: Sequence[str], cwd: Path) -> None:
+    """Run one build tool, quietly; its output is shown only when it fails."""
+    executable = shutil.which(command[0])      # on Windows npx is npx.cmd: find it explicitly
+    result = subprocess.run([executable or command[0], *command[1:]], cwd=cwd,
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if result.returncode:
+        tail = (result.stderr or result.stdout).strip()[-1500:]
+        shown = " ".join(command[:4])
+        raise BuildError(f"`{shown}` failed (exit {result.returncode}):\n{tail}")
+
+
+def locked_version(lock: Path, package: str) -> str | None:
+    packages = tomllib.loads(lock.read_text(encoding="utf-8")).get("package", [])
+    return next((p["version"] for p in packages if p["name"] == package), None)
+
+
+def pack(server: str, staging: Path, dist: Path, *,
+         run: Callable[[Sequence[str], Path], None] = _run,
+         which: Callable[[str], str | None] = shutil.which) -> Path:
+    """Stage, lock, validate and pack `server`; returns the .mcpb file in `dist`."""
+    for tool, how in TOOLS.items():
+        if which(tool) is None:
+            raise BuildError(f"{tool} is not installed or not on the PATH: install {how}")
+    staging = stage(server, staging)
+    run(["uv", "lock"], staging)
+    # The one version that must never drift (ADR 0003): it has to be what requirements.txt pins.
+    wanted = next(p.split("==")[1] for p in read_pins() if p.startswith("litellm=="))
+    got = locked_version(staging / "uv.lock", "litellm")
+    if got != wanted:
+        raise BuildError(f"the lock resolves litellm {got}, but requirements.txt pins {wanted}")
+    run([*MCPB, "validate", "manifest.json"], staging)
+    dist = Path(dist)
+    dist.mkdir(parents=True, exist_ok=True)
+    bundle = dist / f"mymcps-{server}-{read_project_version()}.mcpb"
+    bundle.unlink(missing_ok=True)
+    run([*MCPB, "pack", ".", str(bundle.resolve())], staging)
+    return bundle
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Stage the files of one server's .mcpb bundle.")
     parser.add_argument("server", help="server name, e.g. image")
     parser.add_argument("--out", type=Path,
                         help="folder to build in (default build/bundle-<server>)")
+    parser.add_argument("--pack", action="store_true",
+                        help="also lock, validate and pack into dist/ (needs uv and Node)")
     args = parser.parse_args(argv)
+    staging = args.out or ROOT / "build" / f"bundle-{args.server}"
     try:
-        folder = stage(args.server, args.out or ROOT / "build" / f"bundle-{args.server}")
+        if args.pack:
+            bundle = pack(args.server, staging, ROOT / "dist")
+            print(f"Packed {bundle}")
+        else:
+            folder = stage(args.server, staging)
+            print(f"Staged {args.server} bundle {read_project_version()} in {folder}")
     except BuildError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    print(f"Staged {args.server} bundle {read_project_version()} in {folder}")
     return 0
 
 

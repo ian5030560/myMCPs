@@ -24,6 +24,7 @@ pytest                                         # all tests (mocks only, no API k
 pytest tests/image/test_editor.py::test_stability_with_mask_uses_inpaint   # one test
 pytest -m "not ffmpeg"                         # skip tests that run the bundled ffmpeg binary
 python bundle/build.py image                   # stage the MCP Bundle files in build/bundle-image
+python bundle/build.py image --pack            # also lock, validate, pack: dist/mymcps-image-<version>.mcpb (needs uv and Node)
 docker compose run --rm --build test           # Linux check, installs with -c requirements.txt
 mymcps-image                                   # run a server over stdio
 mymcps-image --http --port 8701                # Streamable HTTP (8701/8702/8703 per server)
