@@ -67,6 +67,7 @@ def test_every_constraint_comes_from_requirements(staged):
     project = tomllib.loads((staged / "pyproject.toml").read_text(encoding="utf-8"))
     constraints = project["tool"]["uv"]["constraint-dependencies"]
     expected = pins((ROOT / "requirements.txt").read_text(encoding="utf-8"))
+    expected.update(build.BUNDLE_PIN_OVERRIDES)     # the only deliberate differences
     got = {c.split("==")[0].lower(): c.split("==")[1].split(";")[0].strip() for c in constraints}
     assert got == expected
     assert got["litellm"] == "1.104.0"
@@ -117,3 +118,14 @@ def test_unknown_server_is_refused(tmp_path):
 def test_never_replaces_the_repository_or_what_contains_it(target):
     with pytest.raises(build.BuildError, match="repository"):
         build.stage("image", target)
+
+
+def test_the_overrides_are_few_and_each_has_a_reason():
+    assert build.BUNDLE_PIN_OVERRIDES == {"cryptography": "48.0.1"}
+
+
+def test_the_overrides_apply_to_the_bundle_only(staged):
+    project = tomllib.loads((staged / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "cryptography==48.0.1" in project["tool"]["uv"]["constraint-dependencies"]
+    assert "cryptography==50" not in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert pins((ROOT / "requirements.txt").read_text(encoding="utf-8"))["cryptography"] != "48.0.1"

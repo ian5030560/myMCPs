@@ -12,8 +12,14 @@ from .test_build import build, package_version
 
 
 def lock_text(litellm: str) -> str:
-    return ('version = 1\n\n[[package]]\nname = "anyio"\nversion = "4.15.1"\n\n'
-            f'[[package]]\nname = "litellm"\nversion = "{litellm}"\n')
+    def package(name: str, version: str) -> str:
+        return (f'[[package]]\nname = "{name}"\nversion = "{version}"\n'
+                f'wheels = [\n    {{ url = "https://files.example/{name}-1-py3-none-any.whl" }},\n'
+                "]\n\n")
+
+    root = ('[[package]]\nname = "mymcps"\nversion = "0.1.0"\n'
+            'dependencies = [\n    { name = "anyio" },\n    { name = "litellm" },\n]\n\n')
+    return "version = 1\n\n" + root + package("anyio", "4.15.1") + package("litellm", litellm)
 
 
 class Runner:
@@ -104,3 +110,13 @@ def test_the_real_runner_shows_the_tools_words_when_it_fails(tmp_path):
     with pytest.raises(build.BuildError, match="exit 3") as err:
         build._run([sys.executable, "-c", code], tmp_path)
     assert "no good" in str(err.value)
+
+
+def test_a_package_that_would_be_built_from_source_stops_the_build(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "check_wheels", lambda lock, server: [
+        "oldlib 2.5 has no prebuilt wheel for macOS arm64"])
+    runner = Runner()
+    with pytest.raises(build.BuildError, match="oldlib 2.5") as err:
+        pack(tmp_path, runner)
+    assert "macOS arm64" in str(err.value)
+    assert not any("pack" in c for c, _ in runner.calls)

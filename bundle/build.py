@@ -20,6 +20,11 @@ import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from urllib.parse import urlparse
+
+from packaging.markers import Marker
+from packaging.tags import Tag, compatible_tags, cpython_tags, mac_platforms
+from packaging.utils import InvalidWheelFilename, parse_wheel_filename
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -41,6 +46,31 @@ TOOLS = {
     "uv": "uv (https://docs.astral.sh/uv/getting-started/installation/)",
     "npx": "Node.js, which provides npx (https://nodejs.org/)",
 }
+
+# The platforms a bundle must install on without building anything (Python 3.10, the baseline).
+# Each has the values environment markers are checked against and the wheel platform tags it
+# accepts. macOS 13 is the oldest macOS Claude Desktop runs on (Anthropic's system requirements).
+# Not listed on purpose: Windows ARM64 (a known problem in the spec) and Linux (Claude Desktop
+# does not run there).
+PYTHON = (3, 10)
+PLATFORMS = {
+    "Windows x64": ({"sys_platform": "win32", "platform_system": "Windows", "os_name": "nt",
+                     "platform_machine": "AMD64"}, ["win_amd64"]),
+    "macOS arm64": ({"sys_platform": "darwin", "platform_system": "Darwin", "os_name": "posix",
+                     "platform_machine": "arm64"}, list(mac_platforms((13, 0), "arm64"))),
+    "macOS x64": ({"sys_platform": "darwin", "platform_system": "Darwin", "os_name": "posix",
+                   "platform_machine": "x86_64"}, list(mac_platforms((13, 0), "x86_64"))),
+}
+_PYTHON_ENVIRONMENT = {"python_version": "3.10", "python_full_version": "3.10.11",
+                       "implementation_name": "cpython",
+                       "platform_python_implementation": "CPython"}
+
+# Where the bundle deliberately differs from requirements.txt, with the reason. cryptography 49 and
+# later ship no macOS Intel wheel (48.0.1, 2026-06-09, is the last that does), so on an Intel Mac uv
+# would have to build it with Rust. It comes in through mcp -> pyjwt[crypto]; 48.0.1 satisfies every
+# constraint on that path. The three security fixes it lacks (CVE-2026-69247, 69248, 69249) are in
+# code the servers do not call. Reasons and conditions to revisit: docs/adr/0007-*.md.
+BUNDLE_PIN_OVERRIDES = {"cryptography": "48.0.1"}
 
 _PIN = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<rest>\S.*)$")
 
@@ -73,6 +103,16 @@ def read_pins() -> list[str]:
     return sorted(pins, key=str.lower)
 
 
+def bundle_pins() -> list[str]:
+    """The pins the bundle's lock must follow: requirements.txt, except the deliberate overrides."""
+    pins = []
+    for pin in read_pins():
+        name = pin.split("==")[0].lower()
+        pins.append(f"{name}=={BUNDLE_PIN_OVERRIDES[name]}" if name in BUNDLE_PIN_OVERRIDES
+                    else pin)
+    return pins
+
+
 def pinned_project() -> str:
     """pyproject.toml plus the pins as uv constraints, so a lock made from it resolves to the same
     versions as `pip install -c requirements.txt`."""
@@ -82,7 +122,7 @@ def pinned_project() -> str:
     note = "# Added when the bundle is staged: the exact pins of requirements.txt (ADR 0003)."
     lines = ["", note,
              "[tool.uv]", "constraint-dependencies = ["]
-    lines += [f"    {json.dumps(pin)}," for pin in read_pins()]
+    lines += [f"    {json.dumps(pin)}," for pin in bundle_pins()]
     lines.append("]")
     return text.rstrip("\n") + "\n" + "\n".join(lines) + "\n"
 
@@ -129,6 +169,59 @@ def locked_version(lock: Path, package: str) -> str | None:
     return next((p["version"] for p in packages if p["name"] == package), None)
 
 
+def _installed(packages: dict[str, dict], server: str, environment: dict) -> set[str]:
+    """Names of the packages the lock installs for `server` where `environment` applies: the
+    project's own dependencies plus its extra named after the server, followed through every
+    dependency whose marker holds."""
+    if "mymcps" not in packages:
+        raise BuildError("the lock has no 'mymcps' package: it was not made from this project")
+    found: set[str] = set()
+    pending = [("mymcps", (server,))]
+    seen: set[tuple[str, tuple[str, ...]]] = set()
+    while pending:
+        name, extras = pending.pop()
+        if (name, extras) in seen or name not in packages:
+            continue
+        seen.add((name, extras))
+        found.add(name)
+        package = packages[name]
+        edges = list(package.get("dependencies", []))
+        for extra in extras:
+            edges += package.get("optional-dependencies", {}).get(extra, [])
+        for edge in edges:
+            marker = edge.get("marker")
+            if marker and not Marker(marker).evaluate(environment):
+                continue
+            pending.append((edge["name"], tuple(sorted(edge.get("extra", [])))))
+    return found - {"mymcps"}
+
+
+def _wheel_tags(package: dict) -> set[Tag]:
+    tags: set[Tag] = set()
+    for wheel in package.get("wheels", []):
+        try:
+            tags |= parse_wheel_filename(Path(urlparse(wheel["url"]).path).name)[3]
+        except InvalidWheelFilename:
+            continue
+    return tags
+
+
+def check_wheels(lock: Path, server: str) -> list[str]:
+    """What would have to be built from source on a supported platform: one line per package and
+    platform, empty when every package installed there has a ready-made wheel."""
+    packages = {p["name"]: p for p in
+                tomllib.loads(Path(lock).read_text(encoding="utf-8")).get("package", [])}
+    problems = []
+    for platform, (environment, tags) in PLATFORMS.items():
+        supported = set(cpython_tags(PYTHON, platforms=tags)) | set(
+            compatible_tags(PYTHON, interpreter="cp310", platforms=tags))
+        for name in sorted(_installed(packages, server, {**_PYTHON_ENVIRONMENT, **environment})):
+            if not _wheel_tags(packages[name]) & supported:
+                problems.append(f"{name} {packages[name]['version']} has no prebuilt wheel "
+                                f"for {platform}")
+    return problems
+
+
 def pack(server: str, staging: Path, dist: Path, *,
          run: Callable[[Sequence[str], Path], None] = _run,
          which: Callable[[str], str | None] = shutil.which) -> Path:
@@ -143,6 +236,10 @@ def pack(server: str, staging: Path, dist: Path, *,
     got = locked_version(staging / "uv.lock", "litellm")
     if got != wanted:
         raise BuildError(f"the lock resolves litellm {got}, but requirements.txt pins {wanted}")
+    missing = check_wheels(staging / "uv.lock", server)
+    if missing:
+        listing = "\n  ".join(missing)
+        raise BuildError(f"these would be built from source on a user's machine:\n  {listing}")
     run([*MCPB, "validate", "manifest.json"], staging)
     dist = Path(dist)
     dist.mkdir(parents=True, exist_ok=True)
