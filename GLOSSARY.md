@@ -48,6 +48,12 @@ _Avoid_: Local config, workspace config
 A `${NAME}` placeholder defined by the config language itself (config folder, working directory, temp folder, server name), as opposed to an environment variable.
 _Avoid_: Path variable, placeholder, macro
 
+### Distribution
+
+**Bundle**:
+One server packed as a single `.mcpb` file (an MCP Bundle) that Claude Desktop installs with a click; today only the `image` server has one. It carries the server's source, a manifest, and a lock file, and installs its dependencies on the user's machine at first start. Built by `bundle/build.py`; it pins versions like `requirements.txt` except for the exceptions recorded in an ADR.
+_Avoid_: Extension (Claude Desktop's word for the installed bundle), package (the Python package `mymcps`), installer
+
 ### Image editing
 
 **Mask**:

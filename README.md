@@ -81,6 +81,44 @@ authenticates.
 
 </details>
 
+### Claude Desktop: one-click bundle (image server only)
+
+Instead of installing Python yourself, Claude Desktop can install the image server from a
+`.mcpb` file (an MCP Bundle).
+
+1. Download `mymcps-image-<version>.mcpb` from the project's GitHub Releases page.
+2. Open Claude Desktop, go to **Settings → Extensions**, and drag the file in (or double-click it).
+3. Fill in the form. Every field is optional: give a key for each vendor you use (Gemini, OpenAI,
+   Stability), and optionally pick a config file. With the file field empty the server reads
+   `~/.mymcps/config.toml`.
+4. Choose your model there, as in step 2 above. The bundle has no built-in model, so at least this is
+   needed:
+
+   ```toml
+   [image]
+   gen_model = "gemini/gemini-3.1-flash-image"
+   ```
+
+Keys typed into the form are stored by Claude Desktop; a key in the config file works too.
+
+Things to know:
+
+- The **first start needs internet** and can take a minute or more: the bundle installs its
+  dependencies then (from a lock file, so every install gets the same versions). Later starts are fast.
+- The bundle is **not signed**, so Claude Desktop may warn you before installing it.
+- Tested on Windows x64 only. macOS (Apple silicon and Intel) and Windows ARM64 are untested.
+  On Intel Macs the bundle uses an older `cryptography` release
+  ([why](docs/adr/0007-bundle-pins-cryptography-below-the-intel-mac-cutoff.md)).
+- Only the image server has a bundle so far. Audio and video use the steps above.
+
+To build it yourself you need [uv](https://docs.astral.sh/uv/) and Node.js:
+
+```bash
+python bundle/build.py image --pack     # writes dist/mymcps-image-<version>.mcpb
+```
+
+Without `--pack` it only stages the files in `build/bundle-image`.
+
 ## What the tools do
 
 ### Image
