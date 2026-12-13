@@ -51,8 +51,8 @@ _Avoid_: Path variable, placeholder, macro
 ### Distribution
 
 **Bundle**:
-One server packed as a single `.mcpb` file (an MCP Bundle) that Claude Desktop installs with a click; today only the `image` server has one. It carries the server's source, a manifest, and a lock file, and installs its dependencies on the user's machine at first start. Built by `bundle/build.py`; it pins versions like `requirements.txt` except for the exceptions recorded in an ADR.
-_Avoid_: Extension (Claude Desktop's word for the installed bundle), package (the Python package `mymcps`), installer
+One server packed as a single `.mcpb` file (an MCP Bundle) that a client installs as a unit; today only the `image` server has one. It carries the server's source, a manifest, and a lock file, and its dependencies are installed on the user's machine when the client installs it. Built by `bundle/build.py`; it pins versions like `requirements.txt` except for the exceptions recorded in an ADR.
+_Avoid_: Extension (one client's word for an installed bundle), package (the Python package `mymcps`), installer
 
 ### Image editing
 
