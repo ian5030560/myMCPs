@@ -103,10 +103,13 @@ Keys typed into the form are stored by Claude Desktop; a key in the config file 
 
 Things to know:
 
-- The **first start needs internet** and can take a minute or more: the bundle installs its
-  dependencies then (from a lock file, so every install gets the same versions). Later starts are fast.
+- **Installing needs internet** (access to pypi.org): the bundle downloads its dependencies during
+  installation, from a lock file so every install gets the same versions. Without a connection the
+  installation fails with a uv error. Installing took about 20-30 seconds in testing; the first
+  start after it took about 30 more, and later starts are faster.
 - The bundle is **not signed**, so Claude Desktop may warn you before installing it.
-- Tested on Windows x64 only. macOS (Apple silicon and Intel) and Windows ARM64 are untested.
+- Tested on Windows x64 only, on a machine that already had [uv](https://docs.astral.sh/uv/)
+  installed. macOS (Apple silicon and Intel) and Windows ARM64 are untested.
   On Intel Macs the bundle uses an older `cryptography` release
   ([why](docs/adr/0007-bundle-pins-cryptography-below-the-intel-mac-cutoff.md)).
 - Only the image server has a bundle so far. Audio and video use the steps above.

@@ -16,6 +16,7 @@ CHECKLIST_COLUMNS = ["ID", "檢查", "步驟／輸入", "預期", "需求"]
 ID_FORMAT = re.compile(r"#[1-9]\d*")
 RECORD_COLUMNS = ["ID", "結果", "備註"]
 RESULTS = {"✅", "❌", "⏭"}
+GITHUB_ISSUE = "https://github.com/ian5030560/myMCPs/issues/"
 RECORD_NAME = re.compile(r"(?P<server>.+?)-(?P<date>\d{4}-\d{2}-\d{2})(?:-(?P<run>\d+))?\.md")
 
 
@@ -162,8 +163,8 @@ def record_problems(name: str, text: str, checklist_text: str | None) -> list[st
         item_id, result, notes = row
         if result not in RESULTS:
             problems.append(f"{item_id} has result {result!r}, expected one of {sorted(RESULTS)}")
-        if result == "❌" and ".scratch/" not in notes:
-            problems.append(f"{item_id} failed but links to no issue in .scratch/")
+        if result == "❌" and ".scratch/" not in notes and GITHUB_ISSUE not in notes:
+            problems.append(f"{item_id} failed but links to no issue (.scratch/ or GitHub)")
         if result == "⏭" and not notes:
             problems.append(f"{item_id} was skipped without a reason")
     ids = [row[0] for row in rows]
@@ -208,6 +209,8 @@ def test_a_good_record_has_no_problems():
     assert problems_of(GOOD_ROWS, name="image-2026-11-02-2.md") == []
     link = "[x](../../../.scratch/f/issues/01-x.md)"
     assert problems_of(f"| #1 | ❌ | {link} |\n| #2 | ✅ | |\n") == []
+    github = f"[x]({GITHUB_ISSUE}15)"                  # the bundle's tickets live on GitHub
+    assert problems_of(f"| #1 | ❌ | {github} |\n| #2 | ✅ | |\n") == []
 
 
 @pytest.mark.parametrize("rows,needle", [

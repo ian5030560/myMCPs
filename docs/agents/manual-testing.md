@@ -67,12 +67,12 @@ A record starts with the facts that make the run reproducible, then one table:
 
 - The table lists **every** item of the checklist, no more and no less. Otherwise "not run" and "forgotten" look the same.
 - A result is `✅` passed, `❌` failed or `⏭` skipped.
-- A `⏭` states why in the notes (for example the missing key). A `❌` links to a `.scratch/` issue.
+- A `⏭` states why in the notes (for example the missing key). A `❌` links to an issue: a `.scratch/` file, or a GitHub issue of this repo for the MCP Bundle (label `mcpb`, whose tickets live on GitHub).
 - The LiteLLM version matters: a result from an older version says nothing about a newer one.
 
 ## Defects
 
-A defect found by hand becomes an issue in `.scratch/` with `Status: needs-triage` (see `issue-tracker.md`). The record and the checklist only link to it; they never describe the fix. After the fix, add a checklist item that would have caught the defect, or reword the item that did.
+A defect found by hand becomes an issue in `.scratch/` with `Status: needs-triage` (see `issue-tracker.md`); for the MCP Bundle it is a GitHub issue with the labels `mcpb` and `needs-triage`. The record and the checklist only link to it; they never describe the fix. After the fix, add a checklist item that would have caught the defect, or reword the item that did.
 
 ## Secrets and artifacts
 
