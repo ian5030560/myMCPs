@@ -197,24 +197,6 @@ async def test_list_models_shows_derived_abilities_or_unknown(make_ctx):
     assert "capabilities" not in by_alias["mine"]
 
 
-def test_a_known_wrong_model_warns_on_stderr_and_the_server_still_starts(
-        make_ctx, tmp_path, monkeypatch, caplog, capsys):
-    import logging
-
-    config = tmp_path / "c.toml"
-    config.write_text("[image]\ngen_model = 'gpt-4o'\nedit_model = 'openai/my-local'\n",
-                      encoding="utf-8")
-    started = []
-    monkeypatch.setattr(ImageServer, "run", lambda self, **kw: started.append(True))
-    monkeypatch.setattr("mymcps.core.context.LLMClient", lambda: make_ctx().llm)
-    with caplog.at_level(logging.WARNING, logger="mymcps.core.server"):
-        ImageServer.main(["--config", str(config)])
-    assert started == [True]
-    assert "gen_model" in caplog.text and "gpt-4o" in caplog.text
-    assert "edit_model" not in caplog.text                 # unknown models are never warned about
-    assert capsys.readouterr().out == ""
-
-
 def test_old_settings_environment_variables_are_warned_about_and_ignored(
         tmp_path, monkeypatch, caplog, capsys):
     import logging

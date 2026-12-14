@@ -7,6 +7,7 @@ import contextlib
 import logging
 import os
 import sys
+import threading
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from typing import Any, ClassVar
@@ -28,6 +29,7 @@ class BaseMediaServer(ABC):
 
     def __init__(self, ctx: AppContext):
         self.ctx = ctx
+        self.purpose_check: threading.Thread | None = None   # started when serving begins
         self.mcp = MCPServer(self.spec.command, instructions=self.instructions,
                              lifespan=self._lifespan)
         self._register_common_tools()
@@ -35,10 +37,29 @@ class BaseMediaServer(ABC):
 
     @contextlib.asynccontextmanager
     async def _lifespan(self, _app: MCPServer) -> AsyncIterator[None]:
+        self._start_purpose_check()
         try:
             yield
         finally:
             await self.ctx.llm.aclose()
+
+    def _start_purpose_check(self) -> None:
+        """Warn about configured models that are clearly the wrong kind, off the handshake's path.
+
+        Reading LiteLLM's model table imports all of litellm (about 30 s on a first start), so
+        the check runs in a daemon thread and the server answers meanwhile (ADR 0008). A tool
+        call that needs litellm before the import ends waits for it on Python's import lock.
+        Daemon, so closing the server never waits for the import.
+        """
+        def check() -> None:
+            try:
+                for warning in self.ctx.models.check_purposes():
+                    log.warning("%s: %s", self.spec.command, warning)
+            except Exception as exc:       # only a warning: it must never stop the server
+                log.debug("purpose check failed: %s", exc)
+
+        self.purpose_check = threading.Thread(target=check, name="purpose-check", daemon=True)
+        self.purpose_check.start()
 
     @abstractmethod
     def register_tools(self) -> None:
@@ -99,7 +120,4 @@ class BaseMediaServer(ABC):
                         "are no longer read; settings come from config files only, and the only "
                         "environment variable read is MYMCPS_CONFIG.",
                         cls.spec.command, ", ".join(old_env))
-        # A model that is clearly the wrong kind is worth a warning; the server still starts.
-        for warning in ctx.models.check_purposes():
-            log.warning("%s: %s", cls.spec.command, warning)
         cls(ctx).run(http=args.http, host=args.host, port=args.port)

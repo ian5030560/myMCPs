@@ -81,7 +81,7 @@ ffmpeg -y -f lavfi -i "color=c=black:s=64x48:r=1" -f lavfi -i anullsrc=r=8000:cl
 | #6 | 壞輸入在呼叫模型之前被拒絕 | 不設金鑰，依序給：不存在的路徑、內容是文字的 `.mp4`、只有聲音的檔案（`.mp3`）、`https://www.youtube.com/watch?v=...`；對 `watch_video`、`extract_frames`、`video_info` 各試 | 各是可讀的輸入錯誤（不是缺金鑰），代表在呼叫模型之前就失敗；網址那一項說明它沒有提供影片檔並建議先下載；沒有 Traceback、記憶體位址或完整路徑 | 無 |
 | #7 | 範圍不合理 | 對 `clip.mp4` 給 `start=60`、`start=20 end=10`、`start=abc`；`extract_frames` 另給 `times=[99]`、`count=0`、同時給 `times` 與 `count` | 各是可讀的錯誤，不是 Traceback | 無 |
 | #8 | 模型不讀影片 | `watch_video` 的 `model` 給 `openai/gpt-4o` | 錯誤指出該模型不讀影片，並建議改設 `watch_model` 或用 `extract_frames`；沒有呼叫模型 | 無 |
-| #9 | 啟動警告 | 設 `watch_model = "openai/gpt-4o"` 後啟動 | stderr 有一行警告，指出 `watch_model` 需要能讀影片的聊天模型；伺服器照常啟動 | 無 |
+| #9 | 啟動警告 | 設 `watch_model = "openai/gpt-4o"` 後啟動 | 啟動後數秒內 stderr 有一行警告（在握手之後，ADR 0008），指出 `watch_model` 需要能讀影片的聊天模型；伺服器照常啟動 | 無 |
 
 ### `video_info`
 

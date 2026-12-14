@@ -30,7 +30,7 @@ edit_model = "gemini/gemini-3.1-flash-image"
 | #2 | 沒有 Stability 金鑰時的工具清單 | `tools/list` | 只有 `list_models`、`generate_image`、`edit_image`、`check_generation_status` | 無 |
 | #3 | `list_models` | 呼叫 `list_models` | 兩個用途顯示設定的模型；沒有金鑰或端點 | 無 |
 | #4 | 設定檔有誤 | 把區段寫成 `[imgae]` 後啟動 | 啟動失敗，stderr 指出檔案、區段與欄位，客戶端看到「Connection closed」 | 無 |
-| #5 | 用途設到不支援的模型 | 把 `gen_model` 設成 `gpt-4o` 後啟動 | 啟動時警告，伺服器照常啟動 | 無 |
+| #5 | 用途設到不支援的模型 | 把 `gen_model` 設成 `gpt-4o` 後啟動 | 啟動後數秒內 stderr 出現警告（在握手之後，ADR 0008），伺服器照常啟動 | 無 |
 | #6 | 別名缺金鑰時的 `key_configured` | 設一個別名，不提供它的金鑰，呼叫 `list_models` | 該別名的 `key_configured` 為 false | 無 |
 
 ### 所有工具共用
