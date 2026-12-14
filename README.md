@@ -89,7 +89,7 @@ authenticates.
 Some servers are also packed as an [MCP Bundle](https://github.com/modelcontextprotocol/mcpb)
 (`.mcpb`), one file per server. The latest version of each:
 
-- [mymcps image 0.1.0](https://github.com/ian5030560/myMCPs/releases/tag/v0.1.0)
+- [mymcps image 0.1.1](https://github.com/ian5030560/myMCPs/releases/tag/v0.1.1)
 
 ## Configuration
 
