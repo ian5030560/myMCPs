@@ -59,7 +59,7 @@ Videos are accepted as local paths or http(s) URLs. Times are written `[hh:mm:ss
 29. As an agent, I want `video_info` and `extract_frames` to work without any model configured, so that I can still look at videos on a bare setup.
 30. As a user, I want to set `watch_model` once in the video section, so that every question goes to the model I chose.
 31. As a user, I want to pass a `model` argument for one question, so that I can try another model without editing the configuration.
-32. As a user, I want a startup warning when `watch_model` is a model that is known not to read video, so that I find the mistake before the first question.
+32. As a user, I want a warning shortly after startup when `watch_model` is a model that is known not to read video, so that I find the mistake without startup being delayed.
 33. As a user, I want the number of images `extract_frames` attaches to be configurable, so that a client with more room can see more.
 34. As a user, I want `list_models` to show the abilities derived for each configured model, including whether it reads video, so that I can see what the server will do.
 35. As a user, I want uploaded files to be deleted from the vendor after use, also when the question failed, so that videos do not stay on a vendor's servers.

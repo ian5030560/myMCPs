@@ -76,7 +76,7 @@ transcribe_model = "openai/whisper-1"
 9. As an agent, I want a call that needs an unconfigured purpose to fail with a message naming the field to set, so that the user can fix it in one step.
 10. As an agent, I want to pass `model` on a call to use a model even when the purpose is unconfigured, so that I am not blocked by missing configuration.
 11. As a user, I want a `*_model` field a server does not declare to be a startup error, so that a misspelled purpose is caught.
-12. As a user, I want a purpose's model that is clearly the wrong kind (for example an image model as `watch_model`) reported as a warning at startup, so that I notice the mistake while the server still starts if LiteLLM's table is out of date.
+12. As a user, I want a purpose's model that is clearly the wrong kind (for example an image model as `watch_model`) reported as a warning shortly after startup, so that I notice the mistake while the server still starts if LiteLLM's table is out of date.
 13. As a user, I want models LiteLLM does not know to be treated as "unknown" and simply tried, so that self-hosted and brand-new models are never rejected.
 14. As a user of a future server that needs no AI model, I want it not to read or validate providers and model aliases at all, so that a broken provider setting never stops it.
 15. As a user of such a server, I want it not to load LiteLLM and not to offer `list_models`, so that it starts fast and shows only relevant tools.
@@ -149,7 +149,7 @@ transcribe_model = "openai/whisper-1"
 - A purpose is declared by a server with a name and a purpose check. In the config it appears only as `<purpose>_model` inside that server's section (shared file, server file or project layer), never at the top level. Purpose names need only be unique within their server.
 - Current purposes: `image`: `gen` (generate_image), `edit` (edit_image); `video`: `watch` (summaries, Q&A, timestamped analysis); `audio`: `listen` (Q&A, summaries, translation), `transcribe` (speech to text).
 - No built-in default models. An unconfigured purpose does not stop startup; a tool that needs it fails with a message naming the field and section, unless the call passes `model`.
-- A purpose check runs at startup for each configured purpose and only warns (stderr): `gen` and `edit` must produce images; `watch` must be a chat model that reads video or images; `listen` must be a chat model that accepts audio; `transcribe` must transcribe. Models absent from LiteLLM's table are never warned about.
+- A purpose check runs in the background as soon as the server starts serving (so the handshake never waits for LiteLLM to load; ADR 0008), for each configured purpose, and only warns (stderr): `gen` and `edit` must produce images; `watch` must be a chat model that reads video or images; `listen` must be a chat model that accepts audio; `transcribe` must transcribe. Models absent from LiteLLM's table are never warned about.
 - What a model can do is derived internally, never declared: from LiteLLM's model table (mode, vision and audio-input flags) plus one vendor rule (vendor `gemini` chat models read video directly). A model absent from the table is "unknown" on every count; LiteLLM's helpers answer "no" for unmapped models, so table membership is checked first. At call time unknown abilities are simply tried.
 
 **Non-model servers**
