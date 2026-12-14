@@ -303,3 +303,17 @@ async def test_a_server_sharing_the_folder_sees_a_job_another_one_finishes(
         await owner.jobs.settle()
         later = await second.call_tool("check_generation_status", {"job_id": job_id})
     assert "completed" in text_of(later) and len(images_of(later)) == 1
+
+
+async def test_settle_returns_when_the_job_has_already_finished(make_ctx):
+    # On Python 3.12 awaiting gather() of finished tasks does not yield to the event loop, so a
+    # settle() that waited for the tasks' done-callbacks spun forever instead of returning.
+    from mymcps.core.jobs import Plan
+
+    async def quick() -> list:
+        return []
+
+    ctx = make_ctx()
+    ctx.jobs.start("generate_image", Plan("same", quick))
+    await asyncio.sleep(0)                        # the job runs to its end here
+    await asyncio.wait_for(ctx.jobs.settle(), timeout=5)

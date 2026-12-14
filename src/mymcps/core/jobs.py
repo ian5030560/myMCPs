@@ -121,7 +121,13 @@ class JobManager:
     async def settle(self) -> None:
         """Wait until every job started so far has finished (tests; an orderly shutdown)."""
         while self._tasks:
-            await asyncio.gather(*list(self._tasks.values()), return_exceptions=True)
+            waiting = dict(self._tasks)
+            await asyncio.gather(*waiting.values(), return_exceptions=True)
+            # Forget them here instead of waiting for their done-callbacks: on Python 3.12 gather()
+            # of tasks that already finished does not yield to the event loop, so those callbacks
+            # never got to run and this loop spun forever.
+            for job_id in waiting:
+                self._tasks.pop(job_id, None)
 
     # ── running ─────────────────────────────────────────────────────────
     async def _run(self, job: Job, run: Callable[[], Awaitable[list[Path]]]) -> None:
