@@ -22,8 +22,8 @@ release is never picked up by accident ([why](docs/adr/0003-litellm-for-all-mode
 pip install -c https://raw.githubusercontent.com/ian5030560/myMCPs/main/requirements.txt "mymcps[all] @ git+https://github.com/ian5030560/myMCPs.git"
 ```
 
-It has been tested only in one environment (Windows 11, Python 3.10, plus a partial Linux run in
-Docker); other systems are expected to work but have not been checked.
+The test suite runs on Linux and Windows with Python 3.10 and 3.12 (GitHub Actions); checks against
+real providers were done on Windows 11 only. macOS has not been checked.
 
 **2. Choose your models** in `~/.mymcps/config.toml`. There are no built-in defaults:
 
@@ -150,9 +150,6 @@ pytest                                    # mocks only, no API keys needed
 pytest -m "not ffmpeg"                    # skip tests that run the bundled ffmpeg
 docker compose run --rm --build test      # Linux check (set PYTHON_VERSION for another Python)
 ```
-
-The suite passes on Windows with Python 3.10. The Docker run on Linux (Python 3.10 and 3.12) was
-last done when the suite was much smaller and has not been repeated; macOS has not been checked.
 
 ## License
 
