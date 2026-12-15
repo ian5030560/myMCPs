@@ -74,7 +74,7 @@ Format: `TYPE: SUBJECT`, then an optional body and an optional footer, each sepa
 - **Types** (capitalised): `Feat` new feature, `Modify` change to the requirements of an existing feature, `Fix` bug fix, `Docs` documentation only, `Style` formatting only, `Refactor` restructuring without changing logic, `Test` adding or refactoring tests, `Chore` build configuration, versions and other routine work, `Revert` undoing a commit (`revert: type(scope): subject (回覆版本：xxxx)`).
 - **Subject**: at most 50 characters, imperative and brief, no full stop at the end; capitalise the first letter when it is English.
 - **Body** (optional): say what changed and why, at most 72 characters per line.
-- **Footer** (optional): issue references such as `Resolves: #123`. Issues here are local files, so reference the path (`Resolves: .scratch/<feature>/issues/01-....md`).
+- **Footer** (optional): issue references such as `Resolves: #123` (GitHub issue). An older issue that is still a local file is referenced by its path (`Resolves: .scratch/<feature>/issues/01-....md`).
 
 ### Suggesting commits
 
@@ -90,7 +90,7 @@ Whenever you finish an implementation (a spec, tickets, code, tests, docs), end 
 
 ### Issue tracker
 
-Issues and specs are local markdown files under `.scratch/`, tracked in git. **Exception: the MCP Bundle feature (label `mcpb`) keeps its tickets on GitHub Issues** (`ian5030560/myMCPs`, use `gh`); never create `.scratch/mcpb/issues/` files. Its spec stays in `.scratch/mcpb/spec.md`. See `docs/agents/issue-tracker.md`.
+**New issues go on GitHub Issues** (`ian5030560/myMCPs`, use `gh`), each with one feature label named like its `.scratch/<feature>/` folder (`mcpb`, `audio`, ...) and one triage label. Issues that already exist as files under `.scratch/<feature>/issues/` stay there and are not moved; never create new issue files. Specs and research stay in `.scratch/<feature>/spec.md` and `.scratch/research/`. `/wayfinder` maps stay local files until the first real use. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
