@@ -10,6 +10,7 @@ import json
 import re
 import sys
 
+from mymcps.audio.limits import LIMITS
 from mymcps.core.vendors import STANDARD_KEY_VARS
 
 from .test_build import ROOT, build
@@ -84,3 +85,10 @@ def test_the_configuration_file_is_a_file_picker_passed_as_the_one_config_variab
     manifest = staged_manifest(server, tmp_path)
     (field,) = PLACEHOLDER.findall(manifest["server"]["mcp_config"]["env"]["MYMCPS_CONFIG"])
     assert manifest["user_config"][field]["type"] == "file"
+
+
+def test_audio_has_a_bundle_that_asks_only_for_the_keys_of_the_vendors_it_knows(tmp_path):
+    assert "audio" in build.servers()
+    env = staged_manifest("audio", tmp_path)["server"]["mcp_config"]["env"]
+    assert {name for name in env if name in STANDARD_KEY_VARS.values()} == {
+        STANDARD_KEY_VARS[vendor] for vendor in LIMITS}
