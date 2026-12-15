@@ -153,6 +153,26 @@ ffmpeg -f concat -safe 0 -i list.txt -ac 1 -b:a 64k long.mp3
 | #37 | 接近極限的長錄音收得下 | 產生約 8.6 小時的靜音檔（`ffmpeg -f lavfi -i anullsrc=r=16000:cl=mono -t 31000 -b:a 8k long-silence-86.mp3`），呼叫 `listen_audio`，`prompt="Is there any speech?"` | 成功（2026-11-29 對 `gemini-3.8-flash` 實測 9.4 小時被拒絕，每秒約 32.8 個 token，推算極限約 8.9 小時）。若被拒絕，記錄供應商的訊息（極限隨模型與內容而變，工具不設固定上限） | `GEMINI_API_KEY`、會計費 |
 | #33 | 供應商說錄音太長 | 產生約 9.6 小時的靜音檔（`ffmpeg -f lavfi -i anullsrc=r=16000:cl=mono -t 34560 -b:a 8k long-silence.mp3`），呼叫 `listen_audio` | 工具不自己拒絕，上傳後供應商拒絕；錯誤保留供應商的原文（含它算出的 token 數與上限），後面接兩個做法（`start`／`end` 依序處理並把筆記帶進下一次的 `prompt`，或先 `transcribe_audio`）；供應商端沒有留下檔案。依非官方資料，供應商對 400 不收 token 費，但算進配額 | `GEMINI_API_KEY` |
 
+### MCP Bundle（Claude Desktop）
+
+這一節檢查用 `python bundle/build.py audio --pack` 打包出的 `.mcpb`，必須在真的 Claude Desktop 上做。每次測試要寫明 Desktop 版本與安裝方式（Microsoft Store 版或一般版）。長錄音 `long.mp3` 的做法見上面的「長錄音」一節。
+
+| ID | 檢查 | 步驟／輸入 | 預期 | 需求 |
+|---|---|---|---|---|
+| #38 | 安裝 | 在 Claude Desktop 開啟 `.mcpb`（或「設定 → 擴充功能」安裝） | 安裝成功，沒有錯誤；表單有三個欄位：Gemini 金鑰、OpenAI 金鑰與設定檔，沒有 Stability 欄位 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #39 | 安裝耗時 | 用碼表，從按下安裝到畫面顯示完成 | 記下秒數；與 #40 分開記錄；audio 比 image 多下載約 20 到 30 MB 的 ffmpeg（`imageio-ffmpeg` 的輪子），記下是否明顯變慢 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #40 | 第一次啟動耗時 | 安裝後第一次啟動：用碼表量從啟動到 `list_models` 等工具出現；冷的狀態要先刪掉擴充功能資料夾裡的快取 | 記下秒數；超過 60 秒時記下用戶端是否取消啟動、重啟一次後能否恢復；與 #39 分開記錄 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #41 | 實際執行的 uv 指令 | 安裝後看工作管理員或程序命令列，以及擴充功能資料夾 | 指令含 `run --frozen --python 3.10 --extra audio --directory <擴充功能資料夾>` 與 `python -m mymcps.audio.server`；記下 Desktop 用的 uv 版本 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #42 | 已安裝的 `litellm` 與 `imageio-ffmpeg` | 在擴充功能資料夾的環境裡查兩個套件的版本 | `litellm` 等於 `requirements.txt` 固定的版本（ADR 0003）；`imageio-ffmpeg` 已安裝，版本也與 `requirements.txt` 相同 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #43 | 金鑰欄位留空 | 只填 Gemini 金鑰，OpenAI 留空 | `list_models` 顯示 OpenAI 金鑰缺少；沒有把 `${user_config...}` 字樣當金鑰的跡象 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY` |
+| #44 | 設定檔欄位 | 留空，再改選一個設定檔，各啟動一次 | 留空時讀 `~/.mymcps/config.toml`；選了檔案時讀該檔 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #45 | `list_models` | 在對話中要求列出模型 | 列出 `config.toml` 設定的兩個用途（`transcribe`、`listen`）與模型，輸出不含金鑰 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #46 | 本機聊天分頁轉錄短錄音 | 用 `speech-en.mp3` 在本機聊天分頁要求轉錄 | 取得逐字稿，與腳本只差大小寫與標點。這同時證明 ffmpeg 來自輪子，不需要系統上另外裝 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
+| #47 | 本機聊天分頁詢問錄音 | 用 `speech-en.mp3` 要求回答「這段錄音在講什麼」 | 答案與內容相符（談監獄與監獄法案） | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
+| #48 | 長錄音的等待上限 | 用約 91 分鐘的 `long.mp3` 在本機聊天分頁要求轉錄（不要時間） | 記下結果有沒有回來，沒回來則記下第幾秒放棄、Claude 是否重送請求、供應商端有沒有計費；這是 Desktop 本機聊天分頁等待上限的實測，結果決定 [#18](https://github.com/ian5030560/myMCPs/issues/18) 有多急 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
+| #49 | 沒有網路時安裝 | 斷網安裝（先清掉快取），再恢復網路重試 | 錯誤訊息看得懂，不是靜默失敗；恢復網路後可以重試成功 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #50 | 升級覆蓋安裝 | 安裝新版 `.mcpb` 蓋過舊版 | 金鑰與表單值保留，不需要重填 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+
 ## 建議的執行順序
 
 1. 不需要金鑰：#1～#8、#15、#33，再用假服務跑 #24、#25。
@@ -160,6 +180,7 @@ ffmpeg -f concat -safe 0 -i list.txt -ac 1 -b:a 64k long.mp3
 3. Gemini 金鑰，再跑長錄音（最貴）：先 #29～#32（找出需要補票的問題），再 #21～#23。
 4. OpenAI 金鑰：#9、#12、#13、#14、#16。
 5. 中文錄音做好後（需要 `MDC_API_KEY`）：#11、#20、#34。
+6. MCP Bundle（在 Claude Desktop）：#38 → #39 → #40 → #41 → #42 → #43～#45 → #46、#47 → #48（最貴，放最後）；#49、#50 視情況。
 
 長錄音的項目會花最多錢，第一次只做最短能觸發分 chunk 或 Files API 的長度（約 85 分鐘），不要用數小時的檔案。
 
@@ -169,4 +190,4 @@ ffmpeg -f concat -safe 0 -i list.txt -ac 1 -b:a 64k long.mp3
 - 素材是棚內錄音的單一講者英文；多講者、雜訊、音樂、其他語言的辨識品質，以及 `listen_audio` 對語氣與環境聲的判斷，都沒有涵蓋。
 - 32 kbps 壓縮對品質的影響只能用乾淨的語音觀察，雜訊多的錄音可能更差。
 - 限流與供應商拒絕只能用假服務模擬，真實錯誤的文字可能不同。
-- macOS 行為。
+- macOS 行為（bundle 也一樣：沒有 macOS 機器實測；Windows ARM64 同）。

@@ -149,7 +149,7 @@ Ship the `audio` server also as a Bundle, built with the same command as `image`
 4. As a user who keeps my configuration somewhere else, I want a file picker for the configuration file, so that I can point the server at it.
 5. As a user who leaves the configuration file empty, I want the server to read the shared `~/.mymcps/config.toml`, so that the default just works.
 6. As a Windows or macOS user (Intel or Apple silicon), I want the audio bundle to install on my machine, so that I do not need another way in.
-7. As a user, I want the README to say that audio and video download about 20 to 30 MB more than image the first time, so that a longer first install is not a surprise.
+7. As a user, I want the first install of the audio bundle to work without any extra step, so that I do not need to know it downloads about 20 to 30 MB more than image for ffmpeg.
 8. As a user who installs both bundles, I want them to be separate extensions, so that I can use one without the other.
 9. As a maintainer, I want `python bundle/build.py audio --pack` to work like the image build (lock, wheel check, validate, pack), so that I maintain one build.
 10. As a maintainer, I want the wheel check to run over the audio dependency group and fail before packing if a supported platform has no prebuilt wheel for it, so that a broken bundle is never shipped.
@@ -164,7 +164,7 @@ Ship the `audio` server also as a Bundle, built with the same command as `image`
 - **Form fields**: Gemini key, OpenAI key (both secret, optional, empty default) and the configuration file (file picker, optional, empty default). No Stability field: the audio vendor limits table lists only `gemini` and `openai`; other vendors can still be reached through providers in `config.toml`. The fields are passed as the vendors' standard key variables and the one configuration-file variable, as for image.
 - **Platforms** are those of `image`: Windows x64, macOS Apple silicon, macOS Intel; Windows ARM64 stays unsupported. The wheel check already covers the three, and the one extra package has a prebuilt wheel for each (about 21 to 31 MB).
 - **The build command, lock and wheel check need no code change**; they take the server name. The version stays the package version. The next release is 0.1.2 and carries a rebuilt `image` bundle and the new `audio` one.
-- **README**: one sentence that `audio` and `video` download an extra 20 to 30 MB of ffmpeg on first install. A warning about long recordings is written only if the manual check of story 13 shows a timeout, and then says to use `start` and `end` in shorter pieces.
+- **README**: no note about the extra 20 to 30 MB of ffmpeg that the audio bundle downloads on first install (decided after the first draft; the install-time item in the manual checklist records how much slower it is). A warning about long recordings is written only if the manual check of story 13 shows a timeout, and then says to use `start` and `end` in shorter pieces.
 - **Glossary**: the Bundle entry says only `image` has one; it is updated when the audio bundle exists.
 - **No new ADR**: the decisions are reversible or follow the image precedent.
 
