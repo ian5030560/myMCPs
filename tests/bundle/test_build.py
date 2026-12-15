@@ -1,4 +1,4 @@
-"""The staged bundle folder: what `python bundle/build.py image` leaves for `mcpb pack`.
+"""The staged bundle folder: what `python bundle/build.py <server>` leaves for `mcpb pack`.
 
 The seam is the folder's content, not how the build gets there. Nothing here needs the network,
 uv or node."""
@@ -32,8 +32,8 @@ build = _load_build()
 
 
 @pytest.fixture()
-def staged(tmp_path) -> Path:
-    return build.stage("image", tmp_path / "stage")
+def staged(server, tmp_path) -> Path:
+    return build.stage(server, tmp_path / "stage")
 
 
 def package_version() -> str:
@@ -41,14 +41,14 @@ def package_version() -> str:
         "project"]["version"]
 
 
-def test_manifest_version_is_the_package_version(staged):
+def test_manifest_version_is_the_package_version(staged, server):
     manifest = json.loads((staged / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["version"] == package_version()
-    assert manifest["name"] == "mymcps-image"
+    assert manifest["name"] == f"mymcps-{server}"
 
 
-def test_contains_source_and_project_files(staged):
-    assert (staged / "src" / "mymcps" / "image" / "server.py").is_file()
+def test_contains_source_and_project_files(staged, server):
+    assert (staged / "src" / "mymcps" / server / "server.py").is_file()
     assert (staged / "pyproject.toml").is_file()
     assert (staged / "LICENSE").is_file()
     assert (staged / "README.md").is_file()
@@ -95,17 +95,17 @@ def snapshot(folder: Path) -> dict[str, bytes]:
             if p.is_file()}
 
 
-def test_two_runs_give_the_same_folder(tmp_path):
-    first = build.stage("image", tmp_path / "a")
-    second = build.stage("image", tmp_path / "b")
+def test_two_runs_give_the_same_folder(server, tmp_path):
+    first = build.stage(server, tmp_path / "a")
+    second = build.stage(server, tmp_path / "b")
     assert snapshot(first) == snapshot(second)
 
 
-def test_stage_replaces_an_existing_folder(tmp_path):
+def test_stage_replaces_an_existing_folder(server, tmp_path):
     folder = tmp_path / "stage"
     folder.mkdir()
     (folder / "stale.txt").write_text("old")
-    build.stage("image", folder)
+    build.stage(server, folder)
     assert not (folder / "stale.txt").exists()
 
 
@@ -115,9 +115,9 @@ def test_unknown_server_is_refused(tmp_path):
 
 
 @pytest.mark.parametrize("target", [ROOT, ROOT.parent, ROOT / "src", ROOT / "src" / "mymcps"])
-def test_never_replaces_the_repository_or_what_contains_it(target):
+def test_never_replaces_the_repository_or_what_contains_it(server, target):
     with pytest.raises(build.BuildError, match="repository"):
-        build.stage("image", target)
+        build.stage(server, target)
 
 
 def test_the_overrides_are_few_and_each_has_a_reason():
