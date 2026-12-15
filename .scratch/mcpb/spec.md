@@ -113,7 +113,7 @@ pip stays the primary way to install; the bundle is an additional route. The fir
 
 ## Out of Scope
 
-- Bundles for `video` and `audio` (they follow once `image` works).
+- A bundle for `video` (it follows the same pattern later). The `audio` bundle is specified in the section "Audio bundle" below.
 - Listing in Anthropic's extension directory, and any review or signing required for it.
 - Automating the build or the release (no continuous integration).
 - Other clients that might read `.mcpb` (none are named by the first-party sources), and Claude Desktop on Linux (support unverified).
@@ -128,3 +128,60 @@ pip stays the primary way to install; the bundle is an additional route. The fir
 - Known problems reported by other `uv`-based bundles that this design already answers: Smart App Control blocking generated executables, the Microsoft Store edition's file-system virtualisation, half-built environments after the 60 second cancel, a pinned Python-version file breaking on other machines, and blank optional fields reaching the server as placeholder text.
 - Known problems not yet answered: Windows editions where `uv` itself is blocked or its download checksum fails (reported on ARM64 Windows; a system `uv` is the workaround), several server instances starting at once and building the same environment, and the client's bundled `uv` changing version over time.
 - No prior ADR conflicts. If the prototype shows that ADR 0003's protection does not hold inside a bundle, that outcome needs its own decision recorded.
+
+# Audio bundle
+
+The second bundle follows the image pattern (decided in a grilling session; the image decisions above hold unless changed here). The long-recording problem is not solved here: it is GitHub issue #18, an audio feature of its own.
+
+## Problem Statement
+
+A Claude Desktop user who wants the audio tools (`transcribe_audio`, `listen_audio`) faces the same manual setup the image bundle removed: Python, a virtual environment, pip with a constraints file, and a hand-edited JSON file with the keys in plain text.
+
+## Solution
+
+Ship the `audio` server also as a Bundle, built with the same command as `image`. The form asks for a Gemini key, an OpenAI key and an optional configuration file, all with empty defaults. The bundle installs only the dependency group of its own server, which adds one package over `image`: the one that carries the ffmpeg program inside its platform wheels, so nothing is downloaded when the server runs. Models are still chosen in `config.toml`.
+
+## User Stories
+
+1. As a Claude Desktop user without Python, I want to install the audio server by opening one file, so that I do not need a terminal.
+2. As a Claude Desktop user, I want a form that asks for my Gemini and OpenAI keys, so that I do not edit a JSON file.
+3. As a user who only has one of the two keys, I want to leave the other empty and have the server treat it as "no key", so that I am not told a placeholder is my key.
+4. As a user who keeps my configuration somewhere else, I want a file picker for the configuration file, so that I can point the server at it.
+5. As a user who leaves the configuration file empty, I want the server to read the shared `~/.mymcps/config.toml`, so that the default just works.
+6. As a Windows or macOS user (Intel or Apple silicon), I want the audio bundle to install on my machine, so that I do not need another way in.
+7. As a user, I want the README to say that audio and video download about 20 to 30 MB more than image the first time, so that a longer first install is not a surprise.
+8. As a user who installs both bundles, I want them to be separate extensions, so that I can use one without the other.
+9. As a maintainer, I want `python bundle/build.py audio --pack` to work like the image build (lock, wheel check, validate, pack), so that I maintain one build.
+10. As a maintainer, I want the wheel check to run over the audio dependency group and fail before packing if a supported platform has no prebuilt wheel for it, so that a broken bundle is never shipped.
+11. As a maintainer, I want one set of bundle tests that runs for every server that has a bundle, so that adding a bundle does not mean copying tests.
+12. As a maintainer, I want a bundle section in the audio manual-testing checklist, so that real Claude Desktop checks are repeatable.
+13. As a maintainer, I want the checklist to measure how long a Claude Desktop local chat call may run on a 91-minute recording, so that the wait limit is a measured fact and decides how urgent issue #18 is.
+14. As a maintainer, I want the release to carry both `.mcpb` files at the same version, so that the two bundles can be traced to one commit.
+
+## Implementation Decisions
+
+- **One manifest per server**, in that server's own bundle folder, copied from the image one and changed in the name, description, dependency group, server module and key fields. No shared template: two copies are cheap and `mcpb validate` reads each directly. Revisit when `video` arrives and the shared parts still match.
+- **Form fields**: Gemini key, OpenAI key (both secret, optional, empty default) and the configuration file (file picker, optional, empty default). No Stability field: the audio vendor limits table lists only `gemini` and `openai`; other vendors can still be reached through providers in `config.toml`. The fields are passed as the vendors' standard key variables and the one configuration-file variable, as for image.
+- **Platforms** are those of `image`: Windows x64, macOS Apple silicon, macOS Intel; Windows ARM64 stays unsupported. The wheel check already covers the three, and the one extra package has a prebuilt wheel for each (about 21 to 31 MB).
+- **The build command, lock and wheel check need no code change**; they take the server name. The version stays the package version. The next release is 0.1.2 and carries a rebuilt `image` bundle and the new `audio` one.
+- **README**: one sentence that `audio` and `video` download an extra 20 to 30 MB of ffmpeg on first install. A warning about long recordings is written only if the manual check of story 13 shows a timeout, and then says to use `start` and `end` in shorter pieces.
+- **Glossary**: the Bundle entry says only `image` has one; it is updated when the audio bundle exists.
+- **No new ADR**: the decisions are reversible or follow the image precedent.
+
+## Testing Decisions
+
+- A good test checks only what the client or a user can observe, as in the image part above.
+- **Seam 2 (the built bundle's contents) is the one seam, run for every server that has a bundle** instead of copying audio tests. Expected values that differ per server (which key fields exist, the dependency group, the module) come from the server's own declaration and vendor list, not from a second hand-written table. Existing tests in the bundle test folder that name `image` are parametrized.
+- Seam 1 (a real process started by running the server module) already covers all three servers; confirm that the audio case is included, and add it if it is not.
+- Not tested automatically (new section in the audio manual-testing checklist, following the image bundle section): install in a real Claude Desktop, the form, the credential store, a transcription and a question through the bundle, and the measurement of the wait limit with the 91-minute recording.
+
+## Out of Scope
+
+- Making `transcribe_audio` and `listen_audio` return job ids or otherwise survive the clients' wait limits (issue #18).
+- A `video` bundle.
+- Changing the build command into a template generator.
+- Windows ARM64 support.
+
+## Further Notes
+
+- Measured facts behind issue #18: transcribing 91 minutes took 176 seconds without times and about 430 seconds with them; a question about 8.6 hours took about 100 seconds. Reported client limits: remote device about 140 s, Claude Code over stdio about 60 s, Claude Desktop about 60 s (reported, not measured in the local chat tab).
