@@ -185,3 +185,13 @@ Ship the `audio` server also as a Bundle, built with the same command as `image`
 ## Further Notes
 
 - Measured facts behind issue #18: transcribing 91 minutes took 176 seconds without times and about 430 seconds with them; a question about 8.6 hours took about 100 seconds. Reported client limits: remote device about 140 s, Claude Code over stdio about 60 s, Claude Desktop about 60 s (reported, not measured in the local chat tab).
+
+# Change: no key fields in the form
+
+Decided after the first real run of the audio bundle in Claude Desktop (the maintainer noticed their own configuration file already held the key). This replaces every earlier statement, in the image part and in the audio part above, about key fields in the form.
+
+- **The form has one field**: the optional configuration file (file picker, empty default). There are no Gemini, OpenAI or Stability fields, for `image` and for `audio`.
+- **Why**: the configuration file is required anyway, because models are chosen there and have no built-in default. Keys in the same file mean one place to manage, and no second route with an unclear winner. What is given up is storage of the keys in the operating system's credential store; the file is plain text, as it already is for pip users.
+- **Keys come from the file only.** The manifest passes no vendor key variable, so `api_key = "${GEMINI_API_KEY}"` finds nothing in a bundle, because Claude Desktop passes only declared variables. The README says to write the key itself. This is checked by hand (audio#43 and image#50 record what really happens).
+- **Tests**: the bundle tests assert that no form field is secret, that no vendor key variable is in the environment, and that only the configuration-file and cache variables are declared. The test that tied the audio form to the vendors in its limits table is gone with the fields.
+- **Upgrade from 0.1.1**: the old image form's key values are no longer used. Users must write the key in `config.toml`; the 0.1.2 release note says so.

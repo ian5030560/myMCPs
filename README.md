@@ -87,7 +87,10 @@ authenticates.
 ## MCP Bundles
 
 Some servers are also packed as an [MCP Bundle](https://github.com/modelcontextprotocol/mcpb)
-(`.mcpb`), one file per server. The latest version of each:
+(`.mcpb`), one file per server. The install form has one optional field, the configuration file
+(empty means `~/.mymcps/config.toml`). Put your models and API keys in that file, and write the key
+itself (`api_key = "..."`): Claude Desktop does not pass system environment variables to the
+extension, so `${GEMINI_API_KEY}` would find nothing. The latest version of each:
 
 - [mymcps image 0.1.1](https://github.com/ian5030560/myMCPs/releases/tag/v0.1.1)
 

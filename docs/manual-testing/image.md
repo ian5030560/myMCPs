@@ -46,7 +46,7 @@ edit_model = "gemini/gemini-3.1-flash-image"
 | ID | 檢查 | 步驟／輸入 | 預期 | 需求 |
 |---|---|---|---|---|
 | #8 | 用途沒設定模型 | 設定檔不寫 `gen_model`，呼叫 `generate_image` | 錯誤訊息指出 `gen_model` 與 `[image]` 區段 | 無 |
-| #9 | 沒有金鑰 | 不設任何金鑰，呼叫 `generate_image` | 可讀的一行錯誤，指出要設哪個環境變數，沒有 Traceback | 無 |
+| #9 | 沒有金鑰 | 不設任何金鑰，呼叫 `generate_image` | 可讀的一行錯誤，指出要在設定檔的 `[providers.<廠商>]` 寫 `api_key`，或設哪個環境變數，沒有 Traceback | 無 |
 | #10 | Gemini，只給 prompt | `prompt=cat` | 回傳路徑與預覽，檔案可開啟 | `GEMINI_API_KEY`、會計費 |
 | #11 | Stability 一次多張 | `model="stability/sd3.5-large"`，`n=3` | 三次獨立呼叫、三個不同檔名 | `STABILITY_API_KEY`、會計費 |
 | #12 | 輸出子資料夾 | `output_dir="logos"` | 存到輸出資料夾的 `logos` 子資料夾 | `GEMINI_API_KEY`、會計費 |
@@ -111,19 +111,19 @@ edit_model = "gemini/gemini-3.1-flash-image"
 
 | ID | 檢查 | 步驟／輸入 | 預期 | 需求 |
 |---|---|---|---|---|
-| #45 | 安裝 | 在 Claude Desktop 開啟 `.mcpb`（或「設定 → 擴充功能」安裝） | 安裝成功，沒有錯誤；表單有四個欄位：Gemini、OpenAI、Stability 金鑰與設定檔 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #45 | 安裝 | 在 Claude Desktop 開啟 `.mcpb`（或「設定 → 擴充功能」安裝） | 安裝成功，沒有錯誤；表單只有一個欄位：設定檔；沒有任何金鑰欄位 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #46 | 安裝耗時 | 用碼表，從按下安裝到畫面顯示完成 | 記下秒數（原型只有檔案時間戳估計約 80 秒）；與 #47 分開記錄 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #47 | 第一次啟動耗時 | 安裝後第一次啟動：用碼表量從啟動到 `list_models` 等工具出現；冷的狀態要先刪掉擴充功能資料夾裡的快取 | 記下秒數；超過 60 秒時記下用戶端是否取消啟動、重啟一次後能否恢復；與 #46 分開記錄 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #48 | 實際執行的 uv 指令 | 安裝後看工作管理員或程序命令列，以及擴充功能資料夾 | 指令含 `run --frozen --python 3.10 --extra image --directory <擴充功能資料夾>` 與 `python -m mymcps.image.server`；記下 Desktop 用的 uv 版本 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #49 | 已安裝的 `litellm` 版本 | 在擴充功能資料夾的環境裡查 `litellm` 的版本 | 等於 `requirements.txt` 固定的版本（ADR 0003） | 需要 Claude Desktop 與建置出的 `.mcpb` |
-| #50 | 金鑰欄位留空 | 只填 Gemini 金鑰，OpenAI 與 Stability 留空 | `list_models` 顯示其他金鑰缺少；沒有 `stability_edit` 工具；沒有把 `${user_config...}` 字樣當金鑰的跡象 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY` |
+| #50 | 金鑰寫在設定檔 | 只在 `[providers.gemini]` 直接寫 `api_key`；再加上 `[providers.stability]` 的 `api_key`，各啟動一次 | 只有 Gemini 時，`list_models` 顯示其他金鑰缺少、沒有 `stability_edit` 工具；加了 Stability 後工具出現；輸出不含金鑰 | 需要 Claude Desktop 與建置出的 `.mcpb`、設定檔裡的 Gemini 金鑰 |
 | #51 | 設定檔欄位 | 留空，再改選一個設定檔，各啟動一次 | 留空時讀 `~/.mymcps/config.toml`；選了檔案時讀該檔 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #52 | `list_models` | 在對話中要求列出模型 | 列出 `config.toml` 設定的模型，輸出不含金鑰 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #53 | 本機聊天分頁產圖 | 在本機聊天分頁要求產一張圖 | 取得工作編號、查詢後在對話裡看到圖，沒有重送請求 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
 | #54 | 慢圖（超過 60 秒） | 用較慢的請求（例如較大張或較複雜）產圖，多次直到出現超過 60 秒的一次 | 記下客戶端是否中斷、Claude 是否用工作編號等到完成、有沒有重送 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
 | #55 | 重啟後查詢進行中的工作 | 圖還在生成時關掉 Claude Desktop（或停用再啟用擴充功能），重開後查舊編號 | 回覆 `interrupted` 並指出輸出資料夾；重啟前已完成的編號仍可取得圖片 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
 | #56 | 沒有網路時安裝 | 斷網安裝（先清掉快取），再恢復網路重試 | 錯誤訊息看得懂，不是靜默失敗；恢復網路後可以重試成功 | 需要 Claude Desktop 與建置出的 `.mcpb` |
-| #57 | 升級覆蓋安裝 | 安裝新版 `.mcpb` 蓋過舊版 | 金鑰與表單值保留，不需要重填 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #57 | 升級覆蓋安裝 | 安裝新版 `.mcpb` 蓋過舊版 | 設定檔欄位的值保留，不需要重選；設定檔裡的金鑰不受影響 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 
 ## 建議的執行順序
 

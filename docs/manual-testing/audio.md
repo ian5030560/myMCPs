@@ -89,7 +89,7 @@ ffmpeg -f concat -safe 0 -i list.txt -ac 1 -b:a 64k long.mp3
 | #1 | 啟動 | 用範本設定檔啟動伺服器，看 stderr 與 stdout | stderr 列出載入的檔案；stdout 沒有雜訊；不出現 Traceback | 無 |
 | #2 | 工具清單 | `tools/list` | 有 `list_models`、`transcribe_audio`、`listen_audio` | 無 |
 | #3 | `list_models` | 呼叫 `list_models` | 兩個用途（`listen`、`transcribe`）顯示設定的模型；沒有金鑰或端點 | 無 |
-| #4 | 沒有金鑰 | 不設任何金鑰，用 `speech-en.mp3` 呼叫 `transcribe_audio` 與 `listen_audio` | 各是可讀的一行錯誤，指出要設哪個環境變數，沒有 Traceback | 無 |
+| #4 | 沒有金鑰 | 不設任何金鑰，用 `speech-en.mp3` 呼叫 `transcribe_audio` 與 `listen_audio` | 各是可讀的一行錯誤，指出要在設定檔的 `[providers.<廠商>]` 寫 `api_key`，或設哪個環境變數，沒有 Traceback | 無 |
 | #5 | 用途沒設定模型 | 設定檔不寫 `transcribe_model`（再試 `listen_model`），呼叫對應的工具 | 錯誤訊息指出該欄位與 `[audio]` 區段 | 無 |
 | #6 | 壞輸入在呼叫模型之前被拒絕 | 不設金鑰，依序給：不存在的路徑、內容是文字的 `.mp3`、沒有音軌的影片 | 各是可讀的輸入錯誤（不是缺金鑰），代表在呼叫模型之前就失敗；文字檔的訊息只有一行原因（「Invalid data found when processing input」），沒有記憶體位址、空行或完整路徑 | 無 |
 | #7 | 時間範圍不合理 | 對 `speech-en.mp3` 給 `start=60`、`start=20 end=10`、`start=abc` | 各是可讀的錯誤，不是 Traceback | 無 |
@@ -159,19 +159,19 @@ ffmpeg -f concat -safe 0 -i list.txt -ac 1 -b:a 64k long.mp3
 
 | ID | 檢查 | 步驟／輸入 | 預期 | 需求 |
 |---|---|---|---|---|
-| #38 | 安裝 | 在 Claude Desktop 開啟 `.mcpb`（或「設定 → 擴充功能」安裝） | 安裝成功，沒有錯誤；表單有三個欄位：Gemini 金鑰、OpenAI 金鑰與設定檔，沒有 Stability 欄位 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #38 | 安裝 | 在 Claude Desktop 開啟 `.mcpb`（或「設定 → 擴充功能」安裝） | 安裝成功，沒有錯誤；表單只有一個欄位：設定檔；沒有任何金鑰欄位 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #39 | 安裝耗時 | 用碼表，從按下安裝到畫面顯示完成 | 記下秒數；與 #40 分開記錄；audio 比 image 多下載約 20 到 30 MB 的 ffmpeg（`imageio-ffmpeg` 的輪子），記下是否明顯變慢 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #40 | 第一次啟動耗時 | 安裝後第一次啟動：用碼表量從啟動到 `list_models` 等工具出現；冷的狀態要先刪掉擴充功能資料夾裡的快取 | 記下秒數；超過 60 秒時記下用戶端是否取消啟動、重啟一次後能否恢復；與 #39 分開記錄 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #41 | 實際執行的 uv 指令 | 安裝後看工作管理員或程序命令列，以及擴充功能資料夾 | 指令含 `run --frozen --python 3.10 --extra audio --directory <擴充功能資料夾>` 與 `python -m mymcps.audio.server`；記下 Desktop 用的 uv 版本 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #42 | 已安裝的 `litellm` 與 `imageio-ffmpeg` | 在擴充功能資料夾的環境裡查兩個套件的版本 | `litellm` 等於 `requirements.txt` 固定的版本（ADR 0003）；`imageio-ffmpeg` 已安裝，版本也與 `requirements.txt` 相同 | 需要 Claude Desktop 與建置出的 `.mcpb` |
-| #43 | 金鑰欄位留空 | 只填 Gemini 金鑰，OpenAI 留空 | `list_models` 顯示 OpenAI 金鑰缺少；沒有把 `${user_config...}` 字樣當金鑰的跡象 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY` |
+| #43 | 金鑰寫在設定檔 | 在 `config.toml` 的 `[providers.gemini]` 直接寫 `api_key = "..."`（不用環境變數）；再改成 `api_key = "${GEMINI_API_KEY}"`，各啟動一次 | 直接寫時 `list_models` 顯示金鑰已設定且能轉錄；改成 `${GEMINI_API_KEY}` 時，若 Desktop 沒把系統環境變數傳給擴充功能，`list_models` 顯示金鑰缺少（記下實際結果，README 依此寫）；輸出不含金鑰 | 需要 Claude Desktop 與建置出的 `.mcpb`、設定檔裡的 Gemini 金鑰 |
 | #44 | 設定檔欄位 | 留空，再改選一個設定檔，各啟動一次 | 留空時讀 `~/.mymcps/config.toml`；選了檔案時讀該檔 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #45 | `list_models` | 在對話中要求列出模型 | 列出 `config.toml` 設定的兩個用途（`transcribe`、`listen`）與模型，輸出不含金鑰 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 | #46 | 本機聊天分頁轉錄短錄音 | 用 `speech-en.mp3` 在本機聊天分頁要求轉錄 | 取得逐字稿，與腳本只差大小寫與標點。這同時證明 ffmpeg 來自輪子，不需要系統上另外裝 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
 | #47 | 本機聊天分頁詢問錄音 | 用 `speech-en.mp3` 要求回答「這段錄音在講什麼」 | 答案與內容相符（談監獄與監獄法案） | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
 | #48 | 長錄音的等待上限 | 用約 91 分鐘的 `long.mp3` 在本機聊天分頁要求轉錄（不要時間） | 記下結果有沒有回來，沒回來則記下第幾秒放棄、Claude 是否重送請求、供應商端有沒有計費；這是 Desktop 本機聊天分頁等待上限的實測，結果決定 [#18](https://github.com/ian5030560/myMCPs/issues/18) 有多急 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
 | #49 | 沒有網路時安裝 | 斷網安裝（先清掉快取），再恢復網路重試 | 錯誤訊息看得懂，不是靜默失敗；恢復網路後可以重試成功 | 需要 Claude Desktop 與建置出的 `.mcpb` |
-| #50 | 升級覆蓋安裝 | 安裝新版 `.mcpb` 蓋過舊版 | 金鑰與表單值保留，不需要重填 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #50 | 升級覆蓋安裝 | 安裝新版 `.mcpb` 蓋過舊版 | 設定檔欄位的值保留，不需要重選；設定檔裡的金鑰不受影響 | 需要 Claude Desktop 與建置出的 `.mcpb` |
 
 ## 建議的執行順序
 

@@ -21,33 +21,15 @@
       ],
       "env": {
         "UV_CACHE_DIR": "${__dirname}/.uv-cache",
-        "GEMINI_API_KEY": "${user_config.gemini_api_key}",
-        "OPENAI_API_KEY": "${user_config.openai_api_key}",
         "MYMCPS_CONFIG": "${user_config.config_file}"
       }
     }
   },
   "user_config": {
-    "gemini_api_key": {
-      "type": "string",
-      "title": "Gemini API key",
-      "description": "Optional. Leave empty if you do not use Gemini models.",
-      "sensitive": true,
-      "required": false,
-      "default": ""
-    },
-    "openai_api_key": {
-      "type": "string",
-      "title": "OpenAI API key",
-      "description": "Optional. Leave empty if you do not use OpenAI models.",
-      "sensitive": true,
-      "required": false,
-      "default": ""
-    },
     "config_file": {
       "type": "file",
       "title": "Configuration file",
-      "description": "Optional. Leave empty to read ~/.mymcps/config.toml, where you choose your models.",
+      "description": "Optional. Leave empty to read ~/.mymcps/config.toml. Your models and API keys go in that file; keys set as environment variables do not reach this extension.",
       "required": false,
       "default": ""
     }

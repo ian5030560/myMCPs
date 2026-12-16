@@ -2,7 +2,11 @@
 
 The seam is the staged folder's manifest. Expected values come from the repository's own
 declarations (the server's name, the vendors' standard key variables), not from a second
-hand-written table, so a new bundle is judged by the same rules without editing this file."""
+hand-written table, so a new bundle is judged by the same rules without editing this file.
+
+Keys are not asked for in the form: the configuration file is required anyway (models are
+chosen there) and holds the keys, so the form has one field and the key variables never
+reach the server."""
 
 from __future__ import annotations
 
@@ -10,7 +14,6 @@ import json
 import re
 import sys
 
-from mymcps.audio.limits import LIMITS
 from mymcps.core.vendors import STANDARD_KEY_VARS
 
 from .test_build import ROOT, build
@@ -60,22 +63,17 @@ def test_every_form_field_is_optional_and_empty_by_default(server, tmp_path):
         assert field["default"] == "", name
 
 
-def test_every_key_field_is_secret_and_reaches_the_server_as_the_vendors_key_variable(
-        server, tmp_path):
+def test_the_form_asks_for_no_key_and_passes_no_vendor_key_variable(server, tmp_path):
     manifest = staged_manifest(server, tmp_path)
     env = manifest["server"]["mcp_config"]["env"]
-    key_variables = [name for name in env if name in STANDARD_KEY_VARS.values()]
-    assert key_variables, "a server with a bundle needs at least one vendor key"
-    for variable in key_variables:
-        (field,) = PLACEHOLDER.findall(env[variable])
-        assert manifest["user_config"][field]["sensitive"] is True, variable
+    assert not set(env) & set(STANDARD_KEY_VARS.values())
+    assert not [n for n, f in manifest["user_config"].items() if f.get("sensitive")]
 
 
 def test_only_declared_variables_are_passed_and_each_form_field_is_used(server, tmp_path):
     manifest = staged_manifest(server, tmp_path)
     env = manifest["server"]["mcp_config"]["env"]
-    allowed = set(STANDARD_KEY_VARS.values()) | {"MYMCPS_CONFIG", "UV_CACHE_DIR"}
-    assert set(env) <= allowed
+    assert set(env) <= {"MYMCPS_CONFIG", "UV_CACHE_DIR"}
     used = {f for value in env.values() for f in PLACEHOLDER.findall(value)}
     assert used == set(manifest["user_config"])
 
@@ -85,10 +83,3 @@ def test_the_configuration_file_is_a_file_picker_passed_as_the_one_config_variab
     manifest = staged_manifest(server, tmp_path)
     (field,) = PLACEHOLDER.findall(manifest["server"]["mcp_config"]["env"]["MYMCPS_CONFIG"])
     assert manifest["user_config"][field]["type"] == "file"
-
-
-def test_audio_has_a_bundle_that_asks_only_for_the_keys_of_the_vendors_it_knows(tmp_path):
-    assert "audio" in build.servers()
-    env = staged_manifest("audio", tmp_path)["server"]["mcp_config"]["env"]
-    assert {name for name in env if name in STANDARD_KEY_VARS.values()} == {
-        STANDARD_KEY_VARS[vendor] for vendor in LIMITS}
