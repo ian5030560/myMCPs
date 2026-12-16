@@ -186,9 +186,20 @@ TRACEBACK = ("litellm.APIConnectionError: GEMINI_API_KEY is not set\n"
 async def test_a_missing_key_reported_as_a_connection_error_becomes_an_auth_error(
         llm, fake_litellm):
     fake_litellm.raises = APIConnectionError(TRACEBACK)
-    with pytest.raises(AuthError, match="GEMINI_API_KEY environment variable") as err:
+    with pytest.raises(AuthError) as err:
         await llm.generate_image(resolved(llm, "gemini/gemini-3.1-flash-image"), "a cat")
     assert "Traceback" not in str(err.value) and "x.py" not in str(err.value)
+
+
+async def test_a_missing_key_points_at_the_config_file_before_the_environment_variable(
+        llm, fake_litellm):
+    """A bundle never receives system environment variables, so the file comes first."""
+    fake_litellm.raises = APIConnectionError("GEMINI_API_KEY is not set")
+    with pytest.raises(AuthError) as err:
+        await llm.complete(resolved(llm, "gemini/gemini-3.1-flash-image"), [])
+    message = str(err.value)
+    assert "[providers.gemini]" in message and "GEMINI_API_KEY environment variable" in message
+    assert message.index("[providers.gemini]") < message.index("environment variable")
 
 
 async def test_a_missing_key_names_the_providers_variable_when_it_has_one(llm, fake_litellm):

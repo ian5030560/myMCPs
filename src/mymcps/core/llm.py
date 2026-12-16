@@ -215,10 +215,12 @@ class LLMClient:
             if model.provider.api_key:
                 hint = f"Check the api_key of provider `{model.provider.name}`."
             elif model.provider.key_variable:
-                hint = (f"Set the {model.provider.key_variable} environment variable "
-                        f"(the api_key of provider `{model.provider.name}`).")
+                hint = (f"Write the key itself as the api_key of provider "
+                        f"`{model.provider.name}` in your config file, or set the "
+                        f"{model.provider.key_variable} environment variable it names.")
             elif model.vendor in STANDARD_KEY_VARS:
-                hint = f"Set the {STANDARD_KEY_VARS[model.vendor]} environment variable."
+                hint = (f"Set api_key under [providers.{model.vendor}] in your config file, "
+                        f"or the {STANDARD_KEY_VARS[model.vendor]} environment variable.")
         error = err_cls(f"{model.model}: {text} ({hint})")
         if isinstance(error, RateLimitError):
             error.retry_after = _retry_after(exc, text)

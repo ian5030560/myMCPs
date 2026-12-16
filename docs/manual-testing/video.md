@@ -76,7 +76,7 @@ ffmpeg -y -f lavfi -i "color=c=black:s=64x48:r=1" -f lavfi -i anullsrc=r=8000:cl
 | #1 | 啟動 | 用範本設定檔啟動伺服器，看 stderr 與 stdout | stderr 列出載入的檔案；stdout 沒有雜訊；不出現 Traceback | 無 |
 | #2 | 工具清單 | `tools/list` | 有 `list_models`、`watch_video`、`extract_frames`、`video_info` | 無 |
 | #3 | `list_models` | 呼叫 `list_models` | `watch` 用途顯示設定的模型；Gemini 模型的 `abilities` 含 `video_input`；沒有金鑰或端點 | 無 |
-| #4 | 沒有金鑰 | 不設任何金鑰，用 `clip.mp4` 呼叫 `watch_video` | 一行可讀的錯誤，指出要設哪個環境變數，沒有 Traceback | 無 |
+| #4 | 沒有金鑰 | 不設任何金鑰，用 `clip.mp4` 呼叫 `watch_video` | 一行可讀的錯誤，指出要在設定檔的 `[providers.<廠商>]` 寫 `api_key`，或設哪個環境變數，沒有 Traceback | 無 |
 | #5 | 用途沒設定模型 | 設定檔不寫 `watch_model`，呼叫 `watch_video` | 錯誤訊息指出 `watch_model` 與 `[video]` 區段 | 無 |
 | #6 | 壞輸入在呼叫模型之前被拒絕 | 不設金鑰，依序給：不存在的路徑、內容是文字的 `.mp4`、只有聲音的檔案（`.mp3`）、`https://www.youtube.com/watch?v=...`；對 `watch_video`、`extract_frames`、`video_info` 各試 | 各是可讀的輸入錯誤（不是缺金鑰），代表在呼叫模型之前就失敗；網址那一項說明它沒有提供影片檔並建議先下載；沒有 Traceback、記憶體位址或完整路徑 | 無 |
 | #7 | 範圍不合理 | 對 `clip.mp4` 給 `start=60`、`start=20 end=10`、`start=abc`；`extract_frames` 另給 `times=[99]`、`count=0`、同時給 `times` 與 `count` | 各是可讀的錯誤，不是 Traceback | 無 |
