@@ -87,7 +87,7 @@ async def test_a_video_over_the_inline_limit_is_re_encoded_to_fit(
     run_ffmpeg("-f", "lavfi", "-i", "testsrc=duration=4:size=640x360:rate=10,noise=alls=40:allf=t",
                "-c:v", "libx264", "-crf", "2", "-pix_fmt", "yuv420p", str(heavy))
     assert heavy.stat().st_size > 1_000_000                  # noise makes it hard to compress
-    monkeypatch.setitem(limits.LIMITS, "gemini", limits.VendorLimits(inline_bytes=1_000_000))
+    monkeypatch.setitem(limits.LIMITS, "gemini", limits.MediaLimits(inline_bytes=1_000_000))
     fake_litellm.response = completion_response("ok")
     server = server_for(make_ctx, ffmpeg, "gemini/gemini-2.5-flash")
     result = await watch(server, source=str(heavy), prompt="?")

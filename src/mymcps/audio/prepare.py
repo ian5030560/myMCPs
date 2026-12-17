@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
 from pathlib import Path
 
 from mymcps.core.context import AppContext
 from mymcps.core.errors import FFmpegError, InputError
 from mymcps.core.ffmpeg import FFmpeg
+from mymcps.core.questions import MediaTooLong, PreparedMedia
 from mymcps.core.timing import parse_seconds
 
 BITRATE = "32k"
@@ -21,31 +21,15 @@ SAMPLE_RATE = 16000
 BYTES_PER_SECOND = 32_000 // 8      # the compressed audio is constant bitrate
 
 
-class RecordingTooLong(InputError):
-    """The range asked for is longer than ``max_seconds``. A caller may reword the message."""
-
-    def __init__(self, seconds: float, limit: float):
-        super().__init__(
-            f"The recording is {seconds / 3600:.1f} hours, over the {limit / 3600:.1f} hours "
-            "one request takes. Use a shorter range with `start` and `end`.")
-        self.seconds = seconds
-        self.limit = limit
-
-
-@dataclass
-class PreparedAudio:
-    path: Path          # the compressed mp3 (removed when the context exits)
-    offset: float       # seconds into the original recording where this audio starts
-    duration: float     # seconds of audio in `path`
-    size: int           # bytes of `path`
+MIME = "audio/mpeg"
 
 
 @contextlib.asynccontextmanager
 async def prepare(ctx: AppContext, source: str, start=None, end=None, *,
-                  max_seconds: float | None = None) -> AsyncIterator[PreparedAudio]:
+                  max_seconds: float | None = None) -> AsyncIterator[PreparedMedia]:
     """Resolve, validate, trim to ``start``/``end`` and compress ``source``.
 
-    A range longer than ``max_seconds`` is refused with ``RecordingTooLong`` before anything
+    A range longer than ``max_seconds`` is refused with ``MediaTooLong`` before anything
     is compressed.
 
     Temporary files (a download, the compressed audio) are removed on exit, also after errors.
@@ -66,12 +50,12 @@ async def prepare(ctx: AppContext, source: str, start=None, end=None, *,
         if first >= last:
             raise InputError(f"`start` ({first:g} s) must be before `end` ({last:g} s).")
         if max_seconds is not None and last - first > max_seconds:
-            raise RecordingTooLong(last - first, max_seconds)
+            raise MediaTooLong(last - first, max_seconds)
         compressed = await ffmpeg.extract_audio(
             media.path, start=first or None, end=None if last == info.duration else last,
             bitrate=BITRATE, sample_rate=SAMPLE_RATE)
         try:
-            yield PreparedAudio(compressed, first, last - first, compressed.stat().st_size)
+            yield PreparedMedia(compressed, MIME, compressed.stat().st_size, first, last - first)
         finally:
             with contextlib.suppress(OSError):
                 compressed.unlink()

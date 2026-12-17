@@ -64,8 +64,8 @@ class AudioServer(BaseMediaServer):
                     `start` it ends with a note saying how many seconds to add.
                 model: Model alias or LiteLLM string. Defaults to the configured `listen_model`.
             """
-            return await listener.listen(path, prompt, start=start, end=end,
-                                         timestamps=timestamps, model=model)
+            return await listener.ask(path, prompt, start=start, end=end,
+                                      timestamps=timestamps, model=model)
 
 
 main = AudioServer.main

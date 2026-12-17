@@ -5,6 +5,7 @@ from mcp import Client
 
 from conftest import completion_response
 from mymcps.audio import limits
+from mymcps.core import questions
 
 pytestmark = pytest.mark.ffmpeg
 
@@ -30,36 +31,51 @@ def tiny_inline(monkeypatch):
 
 
 UPLOADED = SimpleNamespace(id="files/abc123")
+PROCESSING = SimpleNamespace(id="files/abc123", status="uploaded", status_details=None)
+ACTIVE = SimpleNamespace(id="files/abc123", status="processed", status_details=None)
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    waits = []
+
+    async def pause(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(questions, "_pause", pause)
+    return waits
 
 
 async def test_audio_over_the_inline_limit_is_uploaded_then_asked_then_deleted(
         server, fake_litellm, describe, tone, tiny_inline):
-    fake_litellm.queue = [UPLOADED, completion_response("A tone."), {"deleted": True}]
+    fake_litellm.queue = [UPLOADED, ACTIVE, completion_response("A tone."), {"deleted": True}]
     result = await listen(server, path=str(tone), prompt="What is it?")
     assert not result.is_error and text_of(result) == "A tone."
-    assert names(fake_litellm) == ["acreate_file", "acompletion", "afile_delete"]
+    assert names(fake_litellm) == ["acreate_file", "afile_retrieve", "acompletion",
+                                   "afile_delete"]
     # the whole compressed recording was uploaded, not split
     _, duration = describe(fake_litellm.uploads[0])
     assert 5.5 < duration < 6.5
-    content = fake_litellm.calls[1][1]["messages"][0]["content"]
+    content = fake_litellm.calls[2][1]["messages"][0]["content"]
     assert content[0] == {"type": "text", "text": "What is it?"}
     assert content[1] == {"type": "file",
                           "file": {"file_id": "files/abc123", "format": "audio/mpeg"}}
-    deleted = fake_litellm.calls[2][1]
+    deleted = fake_litellm.calls[3][1]
     assert deleted["file_id"] == "files/abc123" and deleted["custom_llm_provider"] == "gemini"
 
 
 async def test_the_upload_is_deleted_when_the_question_fails(
         server, fake_litellm, tone, tiny_inline):
-    fake_litellm.queue = [UPLOADED, RuntimeError("boom"), {"deleted": True}]
+    fake_litellm.queue = [UPLOADED, ACTIVE, RuntimeError("boom"), {"deleted": True}]
     result = await listen(server, path=str(tone), prompt="?")
     assert result.is_error and "boom" in text_of(result)
-    assert names(fake_litellm) == ["acreate_file", "acompletion", "afile_delete"]
+    assert names(fake_litellm) == ["acreate_file", "afile_retrieve", "acompletion",
+                                   "afile_delete"]
 
 
 async def test_a_failed_delete_does_not_lose_the_answer(
         server, fake_litellm, tone, tiny_inline):
-    fake_litellm.queue = [UPLOADED, completion_response("A tone."),
+    fake_litellm.queue = [UPLOADED, ACTIVE, completion_response("A tone."),
                           RuntimeError("cannot delete")]
     result = await listen(server, path=str(tone), prompt="?")
     assert not result.is_error and text_of(result) == "A tone."
@@ -87,12 +103,25 @@ async def test_audio_within_the_inline_limit_is_not_uploaded(server, fake_litell
     assert names(fake_litellm) == ["acompletion"]
 
 
-async def test_a_vendor_without_a_files_api_refuses_oversized_audio(
+async def test_the_question_waits_until_the_uploaded_recording_is_active(
+        server, fake_litellm, tone, tiny_inline, no_waiting):
+    fake_litellm.queue = [UPLOADED, PROCESSING, ACTIVE, completion_response("ok"),
+                          {"deleted": True}]
+    result = await listen(server, path=str(tone), prompt="?")
+    assert not result.is_error
+    assert names(fake_litellm) == ["acreate_file", "afile_retrieve", "afile_retrieve",
+                                   "acompletion", "afile_delete"]
+    assert no_waiting == [2.0]
+
+
+async def test_a_vendor_without_a_files_api_gets_oversized_audio_inline(
         server, fake_litellm, tone, monkeypatch):
     monkeypatch.setitem(limits.LIMITS, "gemini", limits.VendorLimits(inline_bytes=1000))
+    fake_litellm.response = completion_response("the vendor decides")
     result = await listen(server, path=str(tone), prompt="?")
-    assert result.is_error and "start" in text_of(result)
-    assert fake_litellm.calls == []
+    assert text_of(result) == "the vendor decides" and names(fake_litellm) == ["acompletion"]
+    part = fake_litellm.calls[0][1]["messages"][0]["content"][1]
+    assert part["type"] == "input_audio"
 
 
 # ── the duration cap ─────────────────────────────────────────────────────────────────────

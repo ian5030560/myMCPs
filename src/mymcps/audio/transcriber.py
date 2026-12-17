@@ -20,12 +20,13 @@ from mymcps.core.errors import (
     RateLimitError,
     UnsupportedCapabilityError,
 )
+from mymcps.core.questions import PreparedMedia
 from mymcps.core.responses import Segment, Transcription
 from mymcps.core.timing import format_time
 
 from .limits import limits_for
 from .planner import plan_chunks
-from .prepare import BYTES_PER_SECOND, PreparedAudio, prepare
+from .prepare import BYTES_PER_SECOND, prepare
 from .timestamps import group_words, mark_segments
 
 # A chunk is planned to fill this much of what one request carries, leaving room for headers.
@@ -86,7 +87,7 @@ class Transcriber:
             return mark_segments(parts, audio.offset)
         return "\n".join(text for _, text in parts)
 
-    async def _chunks(self, audio: PreparedAudio, max_bytes: int | None,
+    async def _chunks(self, audio: PreparedMedia, max_bytes: int | None,
                       max_seconds: float | None) -> list[_Chunk]:
         """The whole audio when it fits one request, else chunks cut at silence.
 
@@ -133,7 +134,7 @@ class Transcriber:
                             wait, attempt + 1, RATE_LIMIT_RETRIES)
                 await _pause(wait)
 
-    async def _run(self, resolved, chunks: list[_Chunk], audio: PreparedAudio, kw: dict,
+    async def _run(self, resolved, chunks: list[_Chunk], audio: PreparedMedia, kw: dict,
                    timestamps: bool) -> list[Segment]:
         """The transcript of every chunk, in order; a segment starts in the prepared audio."""
         parts: list[Segment] = []

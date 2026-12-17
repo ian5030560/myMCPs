@@ -9,18 +9,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from mymcps.core.questions import MediaLimits
+
 MB = 1_000_000
 HOUR = 3600.0
 
 
 @dataclass(frozen=True)
-class VendorLimits:
+class VendorLimits(MediaLimits):
+    """The limits every media question has (inline size, Files API, longest recording), and
+    what transcription adds."""
+
     transcribe_bytes: int | None = None   # largest file one transcription request carries
     transcribe_seconds: float | None = None  # longest audio one transcription request carries
     timed_transcribe_seconds: float | None = None  # the same, when word times are asked for
-    inline_bytes: int | None = None       # largest audio sent inside a chat request
-    max_seconds: float | None = None      # longest recording one chat prompt takes
-    files_api: bool = False               # bigger audio can be uploaded and referenced instead
 
 
 # Gemini's transcription model takes "up to 1 hour per request (up to 30 minutes when speaker

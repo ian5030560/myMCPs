@@ -4,7 +4,8 @@ import pytest
 from mcp import Client
 
 from conftest import completion_response
-from mymcps.video import limits, upload
+from mymcps.core import questions
+from mymcps.video import limits
 from mymcps.video.server import VideoServer
 
 pytestmark = pytest.mark.ffmpeg
@@ -36,14 +37,14 @@ def no_waiting(monkeypatch):
     async def pause(seconds):
         waits.append(seconds)
 
-    monkeypatch.setattr(upload, "_pause", pause)
+    monkeypatch.setattr(questions, "_pause", pause)
     return waits
 
 
 @pytest.fixture
 def tiny_inline(monkeypatch):
     """Gemini takes 1 kB inline, so even a short clip goes through the Files API."""
-    monkeypatch.setitem(limits.LIMITS, "gemini", limits.VendorLimits(
+    monkeypatch.setitem(limits.LIMITS, "gemini", limits.MediaLimits(
         inline_bytes=1000, files_api=True, max_bytes=2_000_000_000, max_seconds=3 * 3600))
 
 
@@ -86,7 +87,7 @@ async def test_a_file_the_vendor_could_not_process_is_an_error_and_is_deleted(
 
 async def test_a_file_that_never_becomes_active_gives_up_and_is_deleted(
         server, clip, fake_litellm, tiny_inline, monkeypatch):
-    monkeypatch.setattr(upload, "ACTIVE_TIMEOUT", 6.0)
+    monkeypatch.setattr(questions, "ACTIVE_TIMEOUT", 6.0)
     fake_litellm.queue = [UPLOADED, PROCESSING, PROCESSING, PROCESSING, PROCESSING,
                           {"deleted": True}]
     result = await watch(server, source=str(clip), prompt="?")
@@ -117,7 +118,7 @@ async def test_a_failed_upload_deletes_nothing(server, clip, fake_litellm, tiny_
 
 async def test_a_vendor_without_a_files_api_gets_the_video_inline_whatever_its_size(
         make_ctx, ffmpeg, clip, fake_litellm, monkeypatch):
-    monkeypatch.setitem(limits.LIMITS, "gemini", limits.VendorLimits(inline_bytes=500))
+    monkeypatch.setitem(limits.LIMITS, "gemini", limits.MediaLimits(inline_bytes=500))
     fake_litellm.response = completion_response("the vendor decides")
     server = VideoServer(make_ctx(server=VideoServer.spec, ffmpeg=ffmpeg))
     result = await watch(server, source=str(clip), prompt="?")
@@ -126,7 +127,7 @@ async def test_a_vendor_without_a_files_api_gets_the_video_inline_whatever_its_s
 
 async def test_a_video_over_the_largest_file_the_files_api_takes_is_refused(
         server, clip, fake_litellm, monkeypatch):
-    monkeypatch.setitem(limits.LIMITS, "gemini", limits.VendorLimits(
+    monkeypatch.setitem(limits.LIMITS, "gemini", limits.MediaLimits(
         inline_bytes=1000, files_api=True, max_bytes=2000))
     result = await watch(server, source=str(clip), prompt="?")
     assert result.is_error and "`extract_frames`" in text_of(result) and fake_litellm.calls == []
@@ -134,7 +135,7 @@ async def test_a_video_over_the_largest_file_the_files_api_takes_is_refused(
 
 async def test_a_video_longer_than_one_request_takes_fails_with_two_ways_forward(
         server, clip, fake_litellm, monkeypatch):
-    monkeypatch.setitem(limits.LIMITS, "gemini", limits.VendorLimits(max_seconds=4))
+    monkeypatch.setitem(limits.LIMITS, "gemini", limits.MediaLimits(max_seconds=4))
     result = await watch(server, source=str(clip), prompt="?")
     message = text_of(result)
     assert result.is_error and fake_litellm.calls == []
@@ -175,7 +176,7 @@ async def test_an_upload_is_still_deleted_when_the_provider_finds_the_video_too_
 
 async def test_only_the_range_counts_towards_the_longest_video(
         server, clip, fake_litellm, monkeypatch):
-    monkeypatch.setitem(limits.LIMITS, "gemini", limits.VendorLimits(max_seconds=4))
+    monkeypatch.setitem(limits.LIMITS, "gemini", limits.MediaLimits(max_seconds=4))
     fake_litellm.response = completion_response("ok")
     result = await watch(server, source=str(clip), prompt="?", start=3)
     assert not result.is_error

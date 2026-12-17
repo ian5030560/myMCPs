@@ -45,8 +45,8 @@ class VideoServer(BaseMediaServer):
                     `start` it ends with a note saying how many seconds to add.
                 model: Model alias or LiteLLM string. Defaults to the configured `watch_model`.
             """
-            return await watcher.watch(source, prompt, start=start, end=end,
-                                       timestamps=timestamps, model=model)
+            return await watcher.ask(source, prompt, start=start, end=end,
+                                     timestamps=timestamps, model=model)
 
         @self.mcp.tool()
         async def video_info(source: str) -> dict[str, Any]:
