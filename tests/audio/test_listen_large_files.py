@@ -4,7 +4,7 @@ import pytest
 from mcp import Client
 
 from conftest import completion_response
-from mymcps.audio import limits
+from mymcps.audio import ffmpeg_ops, limits
 from mymcps.core import questions
 
 pytestmark = pytest.mark.ffmpeg
@@ -155,7 +155,7 @@ async def test_the_cap_is_checked_before_compressing(
         server, fake_litellm, tone, three_second_cap, monkeypatch):
     async def fail(*args, **kwargs):
         raise AssertionError("compression should not start")
-    monkeypatch.setattr(server.ctx.ffmpeg, "extract_audio", fail)
+    monkeypatch.setattr(ffmpeg_ops, "extract_audio", fail)
     result = await listen(server, path=str(tone), prompt="?")
     assert result.is_error and "transcribe_audio" in text_of(result)
 

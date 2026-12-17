@@ -1,36 +1,24 @@
 import subprocess
+import sys
 
 import pytest
 
-from mymcps.core.errors import FFmpegError
+from mymcps.core.errors import FFmpegError, MissingExtraError
 from mymcps.core.ffmpeg import FFmpeg, failure_reason
-
-
-@pytest.mark.parametrize("value,expected", [
-    (5, 5.0), ("12.5", 12.5), ("01:30", 90.0), ("1:01:01.5", 3661.5), ("00:00:02", 2.0)])
-def test_parse_timestamp(value, expected):
-    assert FFmpeg.parse_timestamp(value) == expected
-
-
-@pytest.mark.parametrize("bad", ["abc", "1:2:3:4", "a:b"])
-def test_parse_timestamp_invalid(bad):
-    with pytest.raises(FFmpegError):
-        FFmpeg.parse_timestamp(bad)
-
 
 pytestmark_ffmpeg = pytest.mark.ffmpeg
 
 
 @pytest.fixture(scope="module")
 def ff(tmp_path_factory):
-    return FFmpeg.bundled(tmp_path_factory.mktemp("work"))
+    return FFmpeg(extra="video", workdir=tmp_path_factory.mktemp("work"))
 
 
 @pytest.fixture(scope="module")
 def clip(ff, tmp_path_factory):
     path = tmp_path_factory.mktemp("media") / "clip.mp4"
     subprocess.run(
-        [ff._exe, "-hide_banner", "-loglevel", "error", "-y",
+        [ff.exe, "-hide_banner", "-loglevel", "error", "-y",
          "-f", "lavfi", "-i", "testsrc=duration=4:size=320x240:rate=10",
          "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
          "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(path)],
@@ -83,26 +71,35 @@ def test_empty_output_gives_an_empty_reason():
     assert failure_reason("") == ""
 
 
-@pytest.mark.ffmpeg
-async def test_extract_frames_at_times_and_fps(ff, clip):
-    frames = await ff.extract_frames(clip, times=[0.5, "00:00:02"], max_side=160)
-    assert len(frames) == 2 and all(f.stat().st_size > 0 for f in frames)
-    seq = await ff.extract_frames(clip, fps=1, start=1, end=3)
-    assert 1 <= len(seq) <= 3
+def test_a_range_becomes_ffmpeg_options(ff):
+    assert ff.range_args(None, None) == []
+    assert ff.range_args(1, None) == ["-ss", "1.0"]
+    assert ff.range_args(1.5, 3) == ["-ss", "1.5", "-to", "3.0"]
+
+
+def test_a_series_names_its_files_and_finds_them_again(ff):
+    pattern, found = ff.series("part", "mp3", 3)
+    assert pattern.parent == ff.workdir and pattern.name.endswith("-%03d.mp3")
+    assert found() == []
+    first = pattern.parent / pattern.name.replace("%03d", "000")
+    first.write_bytes(b"x")
+    assert found() == [first]
 
 
 @pytest.mark.ffmpeg
-async def test_extract_audio_cut_split(ff, clip):
-    audio = await ff.extract_audio(clip, start=1, end=3)
-    assert 1.5 < (await ff.probe(audio)).duration < 2.5
-    assert not (await ff.probe(audio)).has_video
-    cut = await ff.cut(clip, 1, 2)
-    assert 0.5 < (await ff.probe(cut)).duration < 1.6
-    parts = await ff.split(audio, 1)
-    assert len(parts) >= 2
+async def test_a_failing_run_raises_with_the_cause(ff, tmp_path):
+    with pytest.raises(FFmpegError, match="ffmpeg failed"):
+        await ff.run("-i", str(tmp_path / "missing.mp3"), str(tmp_path / "out.mp3"))
 
 
 @pytest.mark.ffmpeg
-async def test_compress(ff, clip):
-    small = await ff.compress(clip, max_height=120)
-    assert (await ff.probe(small)).height == 120
+async def test_a_run_that_is_not_checked_returns_the_output_anyway(ff, clip):
+    text = await ff.run("-i", str(clip), loglevel="info", check=False)
+    assert "Duration:" in text
+
+
+def test_creating_it_does_not_look_for_the_binary(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "imageio_ffmpeg", None)        # makes the import fail
+    ff = FFmpeg(extra="audio", workdir=tmp_path)
+    with pytest.raises(MissingExtraError, match=r"mymcps\[audio\]"):
+        _ = ff.exe

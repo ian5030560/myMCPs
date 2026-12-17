@@ -10,7 +10,7 @@ from mymcps.core.ffmpeg import FFmpeg
 
 @pytest.fixture
 def ffmpeg(tmp_path):
-    return FFmpeg.bundled(tmp_path / "work", extra="audio")
+    return FFmpeg(extra="audio", workdir=tmp_path / "work")
 
 
 @pytest.fixture
@@ -27,7 +27,7 @@ def server(make_ctx, ffmpeg):
 @pytest.fixture
 def run_ffmpeg(ffmpeg):
     def run(*args):
-        return subprocess.run([ffmpeg._exe, "-hide_banner", "-y", *args], check=True,
+        return subprocess.run([ffmpeg.exe, "-hide_banner", "-y", *args], check=True,
                               capture_output=True, text=True)
     return run
 
@@ -57,7 +57,7 @@ def describe(ffmpeg, tmp_path):
     def inspect(data: bytes):
         sent = tmp_path / "sent.mp3"
         sent.write_bytes(data)
-        out = subprocess.run([ffmpeg._exe, "-hide_banner", "-i", str(sent)],
+        out = subprocess.run([ffmpeg.exe, "-hide_banner", "-i", str(sent)],
                              capture_output=True, text=True).stderr
         line = next(ln for ln in out.splitlines() if "Audio:" in ln)
         hh, mm, ss = out.split("Duration:")[1].split(",")[0].split(":")

@@ -45,10 +45,10 @@ async def test_chunks_are_cut_inside_the_silences(
     await transcribe(server, path=str(long_audio))
     first = fake_litellm.transcriptions[0]
     # the last half second of the first chunk is silent: it is the tail of the 8-9 s gap
-    path = ffmpeg._workdir.parent / "first.mp3"
+    path = ffmpeg.workdir.parent / "first.mp3"
     path.write_bytes(first)
     import subprocess
-    out = subprocess.run([ffmpeg._exe, "-hide_banner", "-nostats", "-sseof", "-0.3", "-i",
+    out = subprocess.run([ffmpeg.exe, "-hide_banner", "-nostats", "-sseof", "-0.3", "-i",
                           str(path), "-af", "volumedetect", "-f", "null", "-"],
                          capture_output=True, text=True).stderr
     max_volume = float(out.split("max_volume:")[1].split("dB")[0])

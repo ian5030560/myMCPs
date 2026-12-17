@@ -16,6 +16,8 @@ from mymcps.core.ffmpeg import FFmpeg
 from mymcps.core.questions import MediaTooLong, PreparedMedia
 from mymcps.core.timing import parse_seconds
 
+from . import ffmpeg_ops
+
 BITRATE = "32k"
 SAMPLE_RATE = 16000
 BYTES_PER_SECOND = 32_000 // 8      # the compressed audio is constant bitrate
@@ -37,8 +39,7 @@ async def prepare(ctx: AppContext, source: str, start=None, end=None, *,
     first = parse_seconds(start, "start")
     last = parse_seconds(end, "end")
     async with await ctx.inputs.resolve(source) as media:
-        ffmpeg = ctx.ffmpeg
-        info = await _probe(ffmpeg, media.path)
+        info = await _probe(ctx.ffmpeg, media.path)
         if not info.has_audio:
             raise InputError(f"{media.path.name} has no audio stream.")
         first = first or 0.0
@@ -51,8 +52,9 @@ async def prepare(ctx: AppContext, source: str, start=None, end=None, *,
             raise InputError(f"`start` ({first:g} s) must be before `end` ({last:g} s).")
         if max_seconds is not None and last - first > max_seconds:
             raise MediaTooLong(last - first, max_seconds)
-        compressed = await ffmpeg.extract_audio(
-            media.path, start=first or None, end=None if last == info.duration else last,
+        compressed = await ffmpeg_ops.extract_audio(
+            ctx.ffmpeg, media.path, start=first or None,
+            end=None if last == info.duration else last,
             bitrate=BITRATE, sample_rate=SAMPLE_RATE)
         try:
             yield PreparedMedia(compressed, MIME, compressed.stat().st_size, first, last - first)

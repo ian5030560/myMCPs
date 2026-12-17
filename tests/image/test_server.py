@@ -210,3 +210,15 @@ def test_old_settings_environment_variables_are_warned_about_and_ignored(
     assert "MYMCPS_OUTPUT_DIR" in caplog.text and "earlier layout" in caplog.text
     assert "/somewhere" not in caplog.text            # the name is shown, never the value
     assert capsys.readouterr().out == ""
+
+
+async def test_the_image_server_never_builds_ffmpeg(make_ctx, fake_litellm):
+    """The image extra has no imageio-ffmpeg, so nothing on the image path may ask for it."""
+    fake_litellm.response = image_response(png_bytes((64, 64)))
+    ctx = make_ctx()
+    async with Client(ImageServer(ctx).mcp) as client:
+        started = await client.call_tool("generate_image", {"prompt": "a cat"})
+        job_id = started.content[0].text.split("job ")[1][:12]
+        await ctx.jobs.settle()
+        await client.call_tool("check_generation_status", {"job_id": job_id})
+    assert "ffmpeg" not in vars(ctx)

@@ -17,6 +17,8 @@ from mymcps.core.inputs import MediaInput
 from mymcps.core.questions import MediaTooLong, PreparedMedia
 from mymcps.core.timing import parse_seconds
 
+from . import ffmpeg_ops
+
 MAX_HEIGHT = 720        # a re-encoded video is at most this many pixels high
 
 
@@ -90,8 +92,8 @@ async def prepared(ctx: AppContext, source: str, start=None, end=None, *,
             yield PreparedMedia(video.path, video.media.mime, video.media.size,
                                 first, last - first)
             return
-        copy = await ctx.ffmpeg.compress(
-            video.path, max_height=MAX_HEIGHT, mono=True, start=first or None,
+        copy = await ffmpeg_ops.compress(
+            ctx.ffmpeg, video.path, max_height=MAX_HEIGHT, mono=True, start=first or None,
             end=last if last < video.info.duration else None)
         try:
             yield PreparedMedia(copy, "video/mp4", copy.stat().st_size, first, last - first)

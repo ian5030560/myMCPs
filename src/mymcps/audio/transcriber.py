@@ -24,6 +24,7 @@ from mymcps.core.questions import PreparedMedia
 from mymcps.core.responses import Segment, Transcription
 from mymcps.core.timing import format_time
 
+from . import ffmpeg_ops
 from .limits import limits_for
 from .planner import plan_chunks
 from .prepare import BYTES_PER_SECOND, prepare
@@ -99,18 +100,22 @@ class Transcriber:
         over_duration = max_seconds is not None and audio.duration > max_seconds * SIZE_MARGIN
         if not (over_size or over_duration):
             return whole
-        ffmpeg = self._ctx.ffmpeg
         allowed = []
         if max_bytes is not None:
             allowed.append(max_bytes * SIZE_MARGIN / BYTES_PER_SECOND)
         if max_seconds is not None:
             allowed.append(max_seconds * SIZE_MARGIN)
         longest = min(allowed)
-        silences = await ffmpeg.detect_silences(audio.path)
+        silences = await ffmpeg_ops.detect_silences(self._ctx.ffmpeg, audio.path)
         chunks = plan_chunks(audio.duration, silences, longest * TARGET_SHARE, longest)
         if len(chunks) < 2:
             return whole
-        files = await ffmpeg.split_at(audio.path, [start for start, _ in chunks[1:]])
+        return await self._cut(audio, chunks)
+
+    async def _cut(self, audio: PreparedMedia, chunks: list[tuple[float, float]]) -> list[_Chunk]:
+        """``audio`` cut where each of ``chunks`` (start, end) begins, one file per chunk."""
+        files = await ffmpeg_ops.split_at(
+            self._ctx.ffmpeg, audio.path, [start for start, _ in chunks[1:]])
         if len(files) != len(chunks):
             for file in files:
                 with contextlib.suppress(OSError):

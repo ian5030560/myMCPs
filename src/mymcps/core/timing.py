@@ -9,8 +9,7 @@ from __future__ import annotations
 import logging
 import re
 
-from .errors import FFmpegError, InputError
-from .ffmpeg import FFmpeg
+from .errors import InputError
 
 log = logging.getLogger(__name__)
 
@@ -25,13 +24,35 @@ def format_time(seconds: float) -> str:
     return f"{total // 3600:02d}:{total % 3600 // 60:02d}:{total % 60:02d}"
 
 
+def parse_timestamp(value: float | int | str) -> float:
+    """Seconds as a number, or ``[HH:]MM:SS[.ms]`` string -> seconds."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).strip()
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    parts = text.split(":")
+    if not 2 <= len(parts) <= 3:
+        raise ValueError(f"Invalid timestamp: {value!r}")
+    try:
+        nums = [float(p) for p in parts]
+    except ValueError as exc:
+        raise ValueError(f"Invalid timestamp: {value!r}") from exc
+    seconds = 0.0
+    for n in nums:
+        seconds = seconds * 60 + n
+    return seconds
+
+
 def parse_seconds(value, name: str) -> float | None:
     """``value`` (seconds, mm:ss or hh:mm:ss) as seconds; None when it was not given."""
     if value is None:
         return None
     try:
-        seconds = FFmpeg.parse_timestamp(value)
-    except FFmpegError as exc:
+        seconds = parse_timestamp(value)
+    except ValueError as exc:
         raise InputError(f"`{name}`: {exc}") from exc
     if seconds < 0:
         raise InputError(f"`{name}` cannot be negative.")

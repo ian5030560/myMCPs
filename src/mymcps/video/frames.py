@@ -18,6 +18,7 @@ from mymcps.core.context import AppContext
 from mymcps.core.errors import InputError
 from mymcps.core.timing import format_time, parse_seconds
 
+from . import ffmpeg_ops
 from .prepare import check_range, opened
 from .sheets import PER_SHEET, build_sheet, sheets_of
 
@@ -51,8 +52,8 @@ class FrameExtractor:
         async with opened(self._ctx, source) as video:
             moments = self._not_past_the_last_frame(
                 video.info, self._moments(video.info, times, count, start, end))
-            work = await self._ctx.ffmpeg.extract_frames(
-                video.path, times=moments, max_side=max_side)
+            work = await ffmpeg_ops.extract_frames(
+                self._ctx.ffmpeg, video.path, times=moments, max_side=max_side)
             try:
                 numbered = enumerate(zip(work, moments, strict=True), 1)
                 paths = [self._save(path, moment, number, len(work))

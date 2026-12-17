@@ -12,7 +12,7 @@ from mymcps.video.server import VideoServer
 
 @pytest.fixture
 def ffmpeg(tmp_path):
-    return FFmpeg.bundled(tmp_path / "work", extra="video")
+    return FFmpeg(extra="video", workdir=tmp_path / "work")
 
 
 @pytest.fixture
@@ -35,7 +35,7 @@ def bare_server(make_ctx, ffmpeg):
 @pytest.fixture
 def run_ffmpeg(ffmpeg):
     def run(*args):
-        return subprocess.run([ffmpeg._exe, "-hide_banner", "-loglevel", "error", "-y", *args],
+        return subprocess.run([ffmpeg.exe, "-hide_banner", "-loglevel", "error", "-y", *args],
                               check=True, capture_output=True, text=True)
     return run
 
