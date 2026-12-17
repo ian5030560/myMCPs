@@ -167,6 +167,12 @@ def test_importing_servers_does_not_load_litellm():
     assert subprocess.run([sys.executable, "-c", code]).returncode == 0
 
 
+def test_the_audio_server_does_not_load_pillow():
+    """Only the servers that return images install pillow (the `image` and `video` extras)."""
+    code = "import sys, mymcps.audio.server; sys.exit(1 if 'PIL' in sys.modules else 0)"
+    assert subprocess.run([sys.executable, "-c", code]).returncode == 0
+
+
 def test_real_litellm_import_is_silent_on_stdout():
     code = ("from mymcps.core.llm import LLMClient; c = LLMClient(); "
             "m = 'gemini/gemini-2.5-flash'; c.get_vendor(m); c.table_entry(m)")
