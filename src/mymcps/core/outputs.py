@@ -1,15 +1,11 @@
-"""Where results are written, and how they are returned to the agent."""
+"""Where results are written."""
 
 from __future__ import annotations
 
-import io
 import secrets
 import tempfile
 from datetime import datetime
 from pathlib import Path
-
-from mcp.server.mcpserver import Image
-from PIL import Image as PILImage
 
 from .config import Settings
 from .errors import AccessDeniedError
@@ -63,19 +59,3 @@ class OutputManager:
         path = self.directory(subfolder) / name
         path.write_bytes(data)
         return path
-
-    @staticmethod
-    def thumbnail(source: Path | bytes, max_side: int = 512) -> Image:
-        """JPEG thumbnail the agent can actually look at."""
-        raw = source if isinstance(source, bytes) else Path(source).read_bytes()
-        with PILImage.open(io.BytesIO(raw)) as img:
-            img = img.convert("RGB")
-            img.thumbnail((max_side, max_side))
-            buf = io.BytesIO()
-            img.save(buf, "JPEG", quality=85)
-        return Image(data=buf.getvalue(), format="jpeg")
-
-    def image_result(self, paths: list[Path], max_side: int = 512) -> list:
-        """Text listing the saved paths, followed by one thumbnail per image."""
-        text = "Saved:\n" + "\n".join(str(p) for p in paths)
-        return [text, *(self.thumbnail(p, max_side) for p in paths)]

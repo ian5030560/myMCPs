@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
+from mymcps.core import previews
 from mymcps.core.abilities import PRODUCES_IMAGES
 from mymcps.core.jobs import COMPLETED, FAILED, INTERRUPTED, RETENTION, JobManager, Plan
 from mymcps.core.server import BaseMediaServer
@@ -94,7 +95,7 @@ class ImageServer(BaseMediaServer):
                         f"still wanted, look in {folder} before generating it again."]
             seconds = round(ctx.jobs.elapsed(job))
             if job.status == COMPLETED:
-                text, *images = outputs.image_result([Path(p) for p in job.paths])
+                text, *images = previews.image_result([Path(p) for p in job.paths])
                 return [f"Job {job.id} completed after {seconds} s.\n{text}", *images]
             if job.status == FAILED:
                 return [f"Job {job.id} failed after {seconds} s: {job.error}"]
@@ -145,7 +146,6 @@ class ImageServer(BaseMediaServer):
             self._register_stability(StabilityEditor(ctx))
 
     def _register_stability(self, stability: StabilityEditor) -> None:
-        outputs = self.ctx.outputs
         listing = "\n".join(
             f"                - {op.name}: {op.summary}" for op in OPERATIONS.values())
 
@@ -161,7 +161,7 @@ class ImageServer(BaseMediaServer):
                 select_prompt=select_prompt, left=left, right=right, top=top, bottom=bottom,
                 creativity=creativity, grow_mask=grow_mask, negative_prompt=negative_prompt,
                 output_dir=output_dir)
-            return outputs.image_result(paths)
+            return previews.image_result(paths)
 
         stability_edit.__doc__ = f"""Stability AI image operations (one image in, one image out).
 

@@ -13,6 +13,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from mymcps.core import previews
 from mymcps.core.context import AppContext
 from mymcps.core.errors import InputError
 from mymcps.core.timing import format_time, parse_seconds
@@ -112,7 +113,7 @@ class FrameExtractor:
         answer: list = [head]
         for index in shown:
             answer.append(f"[{format_time(moments[index])}]")
-            answer.append(self._ctx.outputs.thumbnail(paths[index], max_side))
+            answer.append(previews.thumbnail(paths[index], max_side))
         return answer
 
     def _sheets(self, head: str, moments: list[float], paths: list[Path]) -> list:
@@ -137,7 +138,7 @@ class FrameExtractor:
         answer: list = [head]
         for index in shown:
             answer.append(sheets[index][0])
-            answer.append(self._ctx.outputs.thumbnail(sheets[index][1], SHEET_ATTACH_SIDE))
+            answer.append(previews.thumbnail(sheets[index][1], SHEET_ATTACH_SIDE))
         return answer
 
 
