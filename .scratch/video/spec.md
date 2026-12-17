@@ -142,3 +142,16 @@ Videos are accepted as local paths or http(s) URLs. Times are written `[hh:mm:ss
 - Facts behind the numbers, from the vendor's documentation and LiteLLM at the pinned version, are not all verified against the real service: the inline limit of about 20 MB, the 2 GB file limit, about three hours per prompt, the need to wait for an uploaded file to become active, and that a YouTube URL given through LiteLLM's Gemini route is fetched as a web page (read from LiteLLM's code, never run). The manual checklist is where each is confirmed or corrected, and the vendor table is the one place to edit afterwards.
 - How a given client counts or shows several images in one tool result is not documented; reports suggest large image results can be refused or turned into text. The default of 32 attached images is a starting value to be checked by hand, which is why it is configurable.
 - Re-encoding a long video can take minutes. The first version does not report progress.
+
+# Change: one shared template for questions about a video (ADR 0009)
+
+Decided in a grilling session after research found the audio and video question code had drifted apart. `watch_video` and `listen_audio` now subclass one base class in the core. The core runs the steps in a fixed order, and each server supplies only what differs: the error for a model that cannot read video, its vendor limits, how the file is prepared, and how the file is put inline. The tool's behaviour stays as specified above, with these exceptions:
+
+- **A vendor without a Files API** still gets the file inline whatever its size, as the Implementation Decisions above say. In addition, when the file is over the inline limit listed in the vendor table and the vendor returns an error, the vendor's message is kept and followed by:
+  - the file's size;
+  - the listed limit;
+  - the way forward, worded conditionally ("If the error is about size: ...").
+
+  The error is not recognised by its wording, because LiteLLM 1.104.0 has no reliable mark for "request too large". A vendor or limit that is not listed still means nothing is refused and nothing is added.
+- **Too long for the vendor's cap**: the message names the vendor ("over the 3.0 hours <vendor> takes in one request"). The two ways forward are unchanged.
+- The tool's method is `ask()`, shared with `listen_audio`. The tool's name and parameters are unchanged.

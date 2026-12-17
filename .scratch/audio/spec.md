@@ -112,3 +112,16 @@ Both tools first convert the input to mono 16 kHz 32 kbps mp3, which fits most r
 - The design was settled in a grilling session; the decisions and the rejected options are recorded in ADR 0005 (fixed-length chunks, overlapping chunks, always-split-then-compress, map-reduce, accumulate, transcribe-then-answer).
 - `gemini/gemini-3.5-transcribe` already exists in LiteLLM's table, so a dedicated Gemini transcription model is a valid `transcribe_model`.
 - The existing docs check requires a record to list exactly its checklist's IDs, which breaks old records when an item is added later; this does not affect creating the audio checklist, but should be revisited before the checklist grows.
+
+# Change: one shared template for questions about a recording (ADR 0009)
+
+Decided in a grilling session after research found the audio and video question code had drifted apart. `listen_audio` and `watch_video` now subclass one base class in the core. The core runs the steps in a fixed order, and each server supplies only what differs: the error for a model that cannot hear audio, its vendor limits, how the recording is prepared, and how the recording is put inline. `transcribe_audio` is unchanged. For `listen_audio`:
+
+- **Waiting for an uploaded recording**: a recording uploaded through the Files API is asked about only once the vendor reports it active. The server polls every 2 seconds, for at most 5 minutes, as video does, because LiteLLM's Gemini upload returns before the file can be used. A file the vendor fails to process, or that is never ready, is an error, and the file is still deleted. This is checked by hand in audio#51.
+- **Largest file the Files API takes**: if a vendor lists one, a larger recording is refused before uploading.
+- **A vendor without a Files API**: the recording is sent inline whatever its size. Before this change it was refused, which no spec had said. When the recording is over the listed inline limit and the vendor returns an error, the vendor's message is kept and followed by:
+  - the size;
+  - the listed limit;
+  - the way forward, worded conditionally ("If the error is about size: ...").
+- **Too long for the vendor's cap**: the length is shown in hours, minutes or seconds, whichever fits, rather than always in hours. The message names the vendor and gives the same two ways forward as before.
+- The tool's method is `ask()`, shared with `watch_video`. The tool's name and parameters are unchanged.
