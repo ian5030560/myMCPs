@@ -26,3 +26,7 @@ The reason is the clients, not the model. One Gemini image took between 8 second
 - The output folder gains a `.jobs` folder. A record holds the id, the request fingerprint (a hash, not the prompt), times, the saved paths and, for a failed job, the vendor's error text, which is the one place a vendor could echo part of a request.
 - `edit_image` reads and fingerprints its inputs before it answers, so a slow image URL delays the "immediate" reply by its download time.
 - A job started by another server sharing the output folder is found by re-reading its record; until it ends it shows as `interrupted` to servers that do not run it.
+
+## Update (2026-12-18): the audio tools use jobs too
+
+ADR 0010 applies this decision to `transcribe_audio` and `listen_audio`, with their own status tool, `check_audio_status`. The wording for a running, failed, interrupted or unknown job moves to the core and is shared; `check_generation_status` keeps its name and its replies.

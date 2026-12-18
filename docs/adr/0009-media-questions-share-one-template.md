@@ -14,3 +14,7 @@
 - Audio now waits for an uploaded file to become active, with the same polling interval and timeout as video.
 - A recording or video longer than the vendor's cap raises one core error; the base class adds the vendor and the subclass's advice, as it does for the provider's own too-long error.
 - An exception to the flow in one server means a new hook or an override of the template; the base class should not grow switches for one server.
+
+## Update (2026-12-18): checks and the call are split for jobs
+
+ADR 0010 adds a plan step to the template: the checks run in the tool call and return the job's plan, and the rest of the steps run in the job. `ask()` still runs both in one go, which is what `watch_video` uses.

@@ -25,3 +25,7 @@ Gemini therefore has no listening duration limit in `audio/limits.py`, and the d
 ## Update (2026-12-17): an oversized recording is sent when there is no Files API
 
 The decision above says listening "otherwise fails" when a recording is over the inline limit and cannot be uploaded. ADR 0009 changes that: the recording is sent inline anyway, as video already did, and only when the vendor then returns an error does the agent get the size, the listed limit and the two ways forward, worded conditionally. Never splitting, and the two ways forward for a recording that is too long, are unchanged.
+
+## Update (2026-12-18): both audio tools run as jobs
+
+ADR 0010 makes `transcribe_audio` and `listen_audio` answer at once with a job id. Compressing first, splitting only for transcription and never splitting a question are unchanged; they now happen inside the job.

@@ -125,3 +125,48 @@ Decided in a grilling session after research found the audio and video question 
   - the way forward, worded conditionally ("If the error is about size: ...").
 - **Too long for the vendor's cap**: the length is shown in hours, minutes or seconds, whichever fits, rather than always in hours. The message names the vendor and gives the same two ways forward as before.
 - The tool's method is `ask()`, shared with `watch_video`. The tool's name and parameters are unchanged.
+
+# Change: audio tools start jobs (ADR 0010)
+
+Decided in a grilling session on issue #18. Long recordings take longer than the clients wait (a 91-minute transcription 138 to 430 seconds, a question about an 8.6-hour recording about 100 seconds; Claude Code over stdio gives up after about 60 seconds), the vendor may still bill a call the client gave up on, and the agent tends to send it again. Both audio tools now answer at once with a job id, as the image tools do (ADR 0006). Video is out of scope; the core parts are written so that it can use them later.
+
+## Behaviour
+
+- **Every call to `transcribe_audio` or `listen_audio` is a job**, whatever the recording's length. The tool's name and parameters are unchanged; its answer is now a job id and what to do next.
+- **Errors that can be found before the model call still come back from the call itself**, and no job is created: an unset or unsuitable model, a bad `start`/`end`, an output folder that cannot be written, a URL that cannot be downloaded, a file ffmpeg cannot read or that has no sound, a recording over the vendor's duration cap.
+- **`check_audio_status(job_id)`** reports on jobs from both tools:
+  - running: the time so far, and to check again in about 30 seconds without starting the job again;
+  - completed: the full transcript or answer, and the path of the `.txt` file it was saved to;
+  - failed: the reason (a missing key now shows up here, not in the call);
+  - interrupted: the server stopped before the job ended, with the output folder to look in;
+  - unknown: no such job, or it ended more than 24 hours ago.
+- **The same request within 10 minutes is the same job**: the agent gets the existing job id and a note that nothing new was sent. The window is `duplicate_window_minutes` in the `[audio]` section.
+- **Results are files**: a transcript is saved as `transcript-<time>-<random>.txt` and an answer as `answer-<time>-<random>.txt` in the output folder. There is no `output_dir` argument.
+- The tool descriptions and the server's instructions say all this, as the image tools' do.
+
+## Implementation Decisions
+
+- **Plan and run.** `MediaQuestion` and `Transcriber` get a plan step (`plan(...)`) that does the checks above and returns a `Plan`: the fingerprint and the coroutine the job runs. The coroutine compresses, splits, uploads, calls the model, saves the text with `OutputManager.save` and returns the path; it deletes the job's temporary files, including a download, when it ends, whether it succeeds or fails. `ask()` and `transcribe()` remain as plan-then-run and return text; `watch_video` keeps using `ask()`.
+- **Preparing in two halves.** `audio/prepare.py` is split: the first half resolves the input, probes it and checks the range and the cap, and keeps the download; the second half compresses. The download stays until the job ends.
+- **Fingerprint.** The tool's name, the resolved model, `start` and `end` as seconds, the other arguments as given (`language`, `timestamps`, `prompt`), and the SHA-256 of the recording's bytes, using `core/jobs.py`'s `fingerprint`. When `JobManager` finds a running or recent job with the same fingerprint, the new plan's download is deleted before the existing id is returned.
+- **Shared status wording.** The replies for running, failed, interrupted and unknown jobs move from `image/server.py` to the core, with the polling interval and the noun ("image", "transcript or answer") as parameters; each server renders a completed job itself. `check_generation_status` keeps its name and its wording.
+- **Model calls.** `LLMClient.complete` and `LLMClient.transcribe` get the same `timeout=600` and `max_retries=0` as image calls; `_IMAGE_CALL` gets a name that is not about images. The transcriber's own rate-limit waits are unchanged.
+- **Configuration.** The audio server declares `duplicate_window_minutes` as a section field (`SectionField`, positive), as the image server does.
+- **Glossary.** **Job** now covers any model call running in the background (done in this change).
+
+## Testing Decisions
+
+- Automated, at the server's tools with `FakeLiteLLM` and the real bundled ffmpeg: a call answers with a job id and the model is called only by the job; `check_audio_status` returns the text and the saved file once settled; each error listed under Behaviour comes back from the call with no job and no model call; the same request twice gives one job and one model call, and leaves no temporary file; `1:00` and `60` are the same request; a failing model call is a failed job with the reason; a restarted server reports a running record as interrupted; no temporary file remains after success or failure.
+- The shared status wording is tested once in the core; the image server's existing replies must not change.
+- Manual (`docs/manual-testing/audio.md`): every item that expected a result from `transcribe_audio` or `listen_audio` keeps its ID and gets its expected column reworded to "a job id, then `check_audio_status` returns ..."; items that fail in the call are unchanged, and #4 (no key) becomes a failed job. New items from #52: a job id comes back at once and the file is in the output folder; the same request sent again gets the same job id and the vendor sees one request; restarting the server while a job runs reports it interrupted with the output folder; in Claude Code, a recording that takes more than 60 seconds is transcribed completely by polling.
+
+## Out of Scope
+
+- Video (`watch_video`), and a status tool shared by all servers.
+- A progress count or finished chunks while a job runs.
+- Cancelling a job (issue #7 covers images).
+- Cleaning up the temporary files of a job whose server was stopped.
+
+## Release
+
+- This changes what the tools answer, so it goes into 0.2.0, after 0.1.2 (#23) is released.
