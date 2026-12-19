@@ -30,14 +30,27 @@ async def test_call_kwargs_are_forwarded(llm, fake_litellm):
                   "timeout": 3, "max_retries": 0, "n": 2}
 
 
-async def test_image_calls_have_an_explicit_timeout_and_never_retry_by_themselves(
+async def test_model_calls_have_an_explicit_timeout_and_never_retry_by_themselves(
         llm, fake_litellm):
     """A hidden retry is a second bill; a job is allowed to be slow, not to be unbounded."""
     m = resolved(llm)
+    fake_litellm.queue = [{}, {}, completion_response("hello"), {}]
     await llm.generate_image(m, "a cat")
     await llm.edit_image(m, b"img", "edit")
+    await llm.complete(m, [{"role": "user", "content": "hi"}])
+    await llm.transcribe(m, b"aud")
+    assert len(fake_litellm.calls) == 4
     for _, kw in fake_litellm.calls:
         assert kw["timeout"] == 600 and kw["max_retries"] == 0
+
+
+async def test_a_models_own_timeout_wins_for_questions_and_transcriptions(llm, fake_litellm):
+    m = resolved(llm, extra={"timeout": 3})
+    fake_litellm.queue = [completion_response("hello"), {}]
+    await llm.complete(m, [{"role": "user", "content": "hi"}])
+    await llm.transcribe(m, b"aud")
+    for _, kw in fake_litellm.calls:
+        assert kw["timeout"] == 3 and kw["max_retries"] == 0
 
 
 async def test_other_calls(llm, fake_litellm):

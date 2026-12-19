@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `transcribe_audio`, `listen_audio` and `watch_video` no longer let LiteLLM resend a failed model
+  call on its own, so a vendor never bills a request you did not see. As with image calls, one
+  request to the model gives up after 10 minutes (a model's `extra` settings can change that); a
+  long recording sent in parts can take longer in total. `transcribe_audio` still waits out a rate
+  limit and resends that part of the recording.
+
 ## [0.1.2] - 2026-12-19
 
 ### Added
