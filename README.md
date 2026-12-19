@@ -7,7 +7,7 @@ servers. Any model that [LiteLLM](https://docs.litellm.ai/) supports works: you 
 | Server | Tools | Providers tried so far |
 |---|---|---|
 | [`mymcps-image`](src/mymcps/image/README.md) | `generate_image`, `edit_image`, `stability_edit` | Gemini, Stability (OpenAI untested) |
-| [`mymcps-audio`](src/mymcps/audio/README.md) | `transcribe_audio`, `listen_audio` | Gemini (OpenAI transcription untested) |
+| [`mymcps-audio`](src/mymcps/audio/README.md) | `transcribe_audio`, `listen_audio`, `check_audio_status` | Gemini (OpenAI transcription untested) |
 | [`mymcps-video`](src/mymcps/video/README.md) | `watch_video`, `extract_frames`, `video_info` | Gemini |
 
 Every server also has `list_models`, which shows which model each job uses. It never shows keys.
