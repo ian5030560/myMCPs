@@ -92,7 +92,9 @@ Some servers are also packed as an [MCP Bundle](https://github.com/modelcontextp
 itself (`api_key = "..."`): Claude Desktop does not pass system environment variables to the
 extension, so `${GEMINI_API_KEY}` would find nothing. The latest version of each:
 
-- [mymcps image 0.1.1](https://github.com/ian5030560/myMCPs/releases/tag/v0.1.1)
+- [mymcps image and audio 0.1.2](https://github.com/ian5030560/myMCPs/releases/tag/v0.1.2)
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Configuration
 

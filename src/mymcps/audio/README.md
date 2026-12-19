@@ -21,3 +21,8 @@ defaults.
   through it with `start`/`end`, or transcribe first.
 - With `timestamps`, moments are cited as `[hh:mm:ss]`, counted from the start of the original file
   (the same goes for `watch_video` in [mymcps-video](../video/README.md)).
+
+## MCP Bundle
+
+This server also comes as a bundle: see [MCP Bundles](../../../README.md#mcp-bundles) in the
+README for the latest release.

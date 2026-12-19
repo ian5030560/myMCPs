@@ -1,0 +1,53 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.2] - 2026-12-19
+
+### Added
+
+- MCP Bundle for the `audio` server (`transcribe_audio`, `listen_audio`). ffmpeg comes with the
+  bundle; nothing else to install.
+
+### Changed
+
+- `listen_audio` waits until an uploaded recording is ready before asking about it, as
+  `watch_video` already did.
+- A missing API key is reported with the configuration file's `api_key` first, then the
+  environment variable.
+- Pillow is installed by the `image`, `video` and `all` extras instead of always, so a pip install
+  for the image or video server needs its extra (the README's `mymcps[all]` has both). The audio
+  bundle no longer installs Pillow.
+
+### Removed
+
+- The API key fields of the bundle install form. The form has one optional field, the
+  configuration file. A key typed into the 0.1.1 form is no longer used: write it in the
+  configuration file (`api_key = "..."`). `${GEMINI_API_KEY}` does not work in a bundle, because
+  Claude Desktop does not pass system environment variables to extensions.
+
+## [0.1.1] - 2026-12-15
+
+### Changed
+
+- The server answers the client without waiting for LiteLLM to load. In Claude Desktop the first
+  start after installing went from about 30 seconds to about 6. A warning about a configured model
+  of the wrong kind now appears in the server's log a few seconds after the start
+  ([ADR 0008](docs/adr/0008-purpose-check-runs-after-the-handshake.md)).
+
+## [0.1.0] - 2026-12-13
+
+### Added
+
+- First release: the `image`, `video` and `audio` MCP servers, installed with pip.
+- MCP Bundle for the `image` server.
+
+[Unreleased]: https://github.com/ian5030560/myMCPs/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/ian5030560/myMCPs/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/ian5030560/myMCPs/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/ian5030560/myMCPs/releases/tag/v0.1.0
