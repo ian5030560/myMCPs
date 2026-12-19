@@ -69,6 +69,15 @@ Dependencies: `requirements.txt` pins every runtime dependency (used as a pip co
 - Server tests use the in-memory `mcp.Client(server.mcp)`; `test_server_smoke.py` also starts a real stdio subprocess.
 - `test_llm.py` checks that importing the servers does not load litellm and that a real litellm import writes nothing to stdout. Keep both true.
 
+## Changelog
+
+`CHANGELOG.md` follows [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.0.0/), in English.
+
+- Record a change under `## [Unreleased]` in the commit that makes it, under one of `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`.
+- Write for users, not from `git log`: what they will notice, not how it was done. Internal refactors and test-only fixes are left out. A change that breaks an upgrade says what the user must do.
+- On release, rename `[Unreleased]` to `## [x.y.z] - YYYY-MM-DD` (the release date, ISO), open a new empty `[Unreleased]`, and update the compare links at the bottom.
+- The GitHub Release body follows the earlier releases: a `## mymcps ... x.y.z (MCP Bundle)` title, what the bundles are and which file to download, `### Changes since <previous>` holding that version's changelog section unchanged (its headings one level down, wrapped lines joined, because a release renders every line break), then `### Known limits`.
+
 ## Commit messages
 
 Format: `TYPE: SUBJECT`, then an optional body and an optional footer, each separated by a blank line. Chinese or English; this project writes them in Traditional Chinese. Only commit when the user asks.
