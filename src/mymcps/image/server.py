@@ -5,7 +5,7 @@ from typing import Literal
 
 from mymcps.core import previews
 from mymcps.core.abilities import PRODUCES_IMAGES
-from mymcps.core.jobs import COMPLETED, FAILED, INTERRUPTED, RETENTION, JobManager, Plan
+from mymcps.core.jobs import JobManager, Plan, StatusWording
 from mymcps.core.server import BaseMediaServer
 from mymcps.core.spec import Purpose, SectionField, ServerSpec
 
@@ -15,6 +15,8 @@ from .stability import OPERATIONS, StabilityEditor
 
 # Module level: MCPServer resolves the (string) annotations against this module's globals.
 Operation = Literal[tuple(OPERATIONS)]  # type: ignore[valid-type]
+
+_STATUS = StatusWording(noun="image", plural="images", interval=20)
 
 _MASK_RULE = ("Mask rule: a black-and-white image the same shape as `image`; "
               "WHITE = area to change, BLACK = keep.")
@@ -87,26 +89,11 @@ class ImageServer(BaseMediaServer):
             Args:
                 job_id: The job id from generate_image or edit_image.
             """
-            job = ctx.jobs.get(job_id)
-            folder = outputs.base_directory()
-            if job is None:
-                return [f"Unknown job {job_id}: no such job was started, or it finished more "
-                        f"than {RETENTION // 3600} hours ago and was forgotten. If the image is "
-                        f"still wanted, look in {folder} before generating it again."]
-            seconds = round(ctx.jobs.elapsed(job))
-            if job.status == COMPLETED:
-                text, *images = previews.image_result([Path(p) for p in job.paths])
-                return [f"Job {job.id} completed after {seconds} s.\n{text}", *images]
-            if job.status == FAILED:
-                return [f"Job {job.id} failed after {seconds} s: {job.error}"]
-            if job.status == INTERRUPTED:
-                return [f"Job {job.id} was interrupted: the server that ran it stopped (or was "
-                        "restarted) before it finished, so the result is not known. The model "
-                        "may have received the request and the image may already be saved; "
-                        f"look in {folder} for images made after the job started before "
-                        "generating again."]
-            return [f"Job {job.id} is running ({seconds} s so far). Check again in about 20 "
-                    "seconds; do not start the image again."]
+            def completed(job) -> list:
+                return previews.image_result([Path(p) for p in job.paths])
+
+            return ctx.jobs.report(job_id, folder=outputs.base_directory(), wording=_STATUS,
+                                   completed=completed)
 
         @self.mcp.tool()
         async def edit_image(image: str, prompt: str, mask: str | None = None,

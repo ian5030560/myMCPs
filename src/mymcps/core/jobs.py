@@ -62,6 +62,14 @@ class Job:
     error: str = ""
 
 
+@dataclass(frozen=True)
+class StatusWording:
+    """What a server's status tool calls its results and how often the agent should ask."""
+    noun: str           # "image": what one job makes
+    plural: str         # "images": what to look for in the output folder
+    interval: int       # seconds the agent should wait between two status calls
+
+
 class JobManager:
     def __init__(self, directory: Callable[[], Path],
                  clock: Callable[[], float] = time.time, window: float = DEFAULT_WINDOW):
@@ -117,6 +125,30 @@ class JobManager:
 
     def elapsed(self, job: Job) -> float:
         return (job.finished or self.clock()) - job.started
+
+    def report(self, job_id: str, *, folder: Path, wording: StatusWording,
+               completed: Callable[[Job], list]) -> list:
+        """A status tool's reply. Every server words running, failed, interrupted and unknown jobs
+        the same way; ``completed`` gives what a finished job returns (its text first)."""
+        job = self.get(job_id)
+        if job is None:
+            return [f"Unknown job {job_id}: no such job was started, or it finished more than "
+                    f"{RETENTION // 3600} hours ago and was forgotten. If the {wording.noun} is "
+                    f"still wanted, look in {folder} before generating it again."]
+        seconds = round(self.elapsed(job))
+        if job.status == COMPLETED:
+            text, *rest = completed(job)
+            return [f"Job {job.id} completed after {seconds} s.\n{text}", *rest]
+        if job.status == FAILED:
+            return [f"Job {job.id} failed after {seconds} s: {job.error}"]
+        if job.status == INTERRUPTED:
+            return [f"Job {job.id} was interrupted: the server that ran it stopped (or was "
+                    "restarted) before it finished, so the result is not known. The model may "
+                    f"have received the request and the {wording.noun} may already be saved; look "
+                    f"in {folder} for {wording.plural} made after the job started before "
+                    "generating again."]
+        return [f"Job {job.id} is running ({seconds} s so far). Check again in about "
+                f"{wording.interval} seconds; do not start the {wording.noun} again."]
 
     async def settle(self) -> None:
         """Wait until every job started so far has finished (tests; an orderly shutdown)."""
