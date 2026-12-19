@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .config import Settings
-from .errors import AccessDeniedError
+from .errors import AccessDeniedError, OutputError
 
 
 class OutputManager:
@@ -27,6 +27,20 @@ class OutputManager:
         """Raise if ``subfolder`` is not allowed. Tools call this *before* paying for a model call,
         so a bad ``output_dir`` argument costs nothing. Creates nothing."""
         self._resolve(subfolder)
+
+    def check_writable(self, subfolder: str | None = None) -> None:
+        """Raise ``OutputError`` unless a file can be written to the folder now. Tools whose
+        result is saved by a background job call this first, so the job cannot be paid for and
+        then fail to save."""
+        path = self._resolve(subfolder)
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryFile(dir=path):
+                pass
+        except OSError as exc:
+            raise OutputError(
+                f"The output folder {path} cannot be written ({exc.strerror or exc}). Set "
+                "`output_dir` in the config file to a folder you can write to.") from exc
 
     def directory(self, subfolder: str | None = None) -> Path:
         """The folder to write into; ``subfolder`` is a tool argument chosen by the agent."""

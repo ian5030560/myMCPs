@@ -37,6 +37,10 @@ class DownloadError(InputError):
     pass
 
 
+class OutputError(MediaToolError):
+    """The output folder cannot be written."""
+
+
 class ModelError(MediaToolError):
     """Problem reported by a model provider (translated from LiteLLM)."""
 

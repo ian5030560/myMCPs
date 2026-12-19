@@ -38,6 +38,9 @@ class Plan:
 
     fingerprint: str                      # what makes two requests "the same request"
     run: Callable[[], Awaitable[list[Path]]]
+    # Releases what checking the call left behind (a download) when the plan is not run because
+    # an identical request already has a job. A plan that is run cleans up after itself.
+    discard: Callable[[], None] | None = None
 
 
 def fingerprint(*parts: object) -> str:
@@ -48,6 +51,11 @@ def fingerprint(*parts: object) -> str:
         digest.update(len(raw).to_bytes(8, "big"))
         digest.update(raw)
     return digest.hexdigest()
+
+
+def _discard(plan: Plan) -> None:
+    if plan.discard is not None:
+        plan.discard()
 
 
 @dataclass
@@ -96,7 +104,14 @@ class JobManager:
         """The job that serves this request and whether it already existed: an identical request
         gets the job already running or finished, otherwise a new job is started."""
         existing = self.duplicate_of(plan)
-        return (existing, True) if existing else (self.start(tool, plan), False)
+        if existing is None:
+            try:
+                return self.start(tool, plan), False
+            except BaseException:
+                _discard(plan)      # the plan never ran, so nothing else cleans up after it
+                raise
+        _discard(plan)
+        return existing, True
 
     def get(self, job_id: str) -> Job | None:
         self._refresh()
