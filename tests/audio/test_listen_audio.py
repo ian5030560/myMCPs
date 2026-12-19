@@ -3,15 +3,14 @@ import base64
 import pytest
 from mcp import Client
 
-from conftest import completion_response
+from conftest import completion_response, listen_and_wait
 from mymcps.audio.server import AudioServer
 
 pytestmark = pytest.mark.ffmpeg
 
 
 async def listen(server, **args):
-    async with Client(server.mcp) as client:
-        return await client.call_tool("listen_audio", args)
+    return await listen_and_wait(server, **args)
 
 
 def text_of(result):
@@ -191,7 +190,7 @@ async def test_no_temporary_files_remain(server, fake_litellm, tone, workdir):
     fake_litellm.response = completion_response("ok")
     await listen(server, path=str(tone), prompt="?")
     fake_litellm.raises = RuntimeError("boom")
-    result = await listen(server, path=str(tone), prompt="?")
+    result = await listen(server, path=str(tone), prompt="again?")  # the same would be one job
     assert result.is_error and "boom" in text_of(result)
     await listen(server, path=str(tone), prompt="?", start=5, end=1)
     assert not list(workdir.glob("*"))

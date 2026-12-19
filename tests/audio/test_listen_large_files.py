@@ -1,9 +1,8 @@
 from types import SimpleNamespace
 
 import pytest
-from mcp import Client
 
-from conftest import completion_response
+from conftest import completion_response, listen_and_wait
 from mymcps.audio import ffmpeg_ops, limits
 from mymcps.core import questions
 
@@ -11,8 +10,7 @@ pytestmark = pytest.mark.ffmpeg
 
 
 async def listen(server, **args):
-    async with Client(server.mcp) as client:
-        return await client.call_tool("listen_audio", args)
+    return await listen_and_wait(server, **args)
 
 
 def text_of(result):

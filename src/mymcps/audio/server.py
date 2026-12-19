@@ -22,7 +22,7 @@ def _begin(jobs: JobManager, tool: str, plan: Plan, work: str) -> str:
             f"Started job {job.id}. The recording is being {work} in the background; a long "
             "recording can take several minutes.")
     return (f'{head}\nNext: call check_audio_status(job_id="{job.id}"), waiting about '
-            f"30 seconds between calls. Do NOT call {tool} again for the same recording: "
+            f"30 seconds between calls. Do NOT call {tool} again with the same arguments: "
             "that is billed twice.")
 
 
@@ -49,9 +49,9 @@ class AudioServer(BaseMediaServer):
         "Understand audio. `path` is a local path or an http(s) URL. `start` and `end` take "
         "seconds, mm:ss or hh:mm:ss, and limit the work to part of the recording. `model` is "
         "an alias from list_models or a LiteLLM string such as openai/whisper-1. "
-        "transcribe_audio runs as a background job: it answers at once with a job id; call "
-        "check_audio_status about every 30 seconds until the transcript comes back, and never "
-        "send the same request again while waiting.")
+        "transcribe_audio and listen_audio run as background jobs: each answers at once with a "
+        "job id; call check_audio_status about every 30 seconds until the transcript or answer "
+        "comes back, and never send the same request again while waiting.")
     default_port = 8703
 
     def register_tools(self) -> None:
@@ -90,7 +90,7 @@ class AudioServer(BaseMediaServer):
 
         @self.mcp.tool()
         async def check_audio_status(job_id: str) -> list:
-            """Report on a job started by transcribe_audio.
+            """Report on a job started by transcribe_audio or listen_audio.
 
             Returns the status (running, completed, failed, interrupted or unknown). A completed
             job comes with the full text and the path of the .txt file it was saved to. While a
@@ -98,7 +98,7 @@ class AudioServer(BaseMediaServer):
             request again.
 
             Args:
-                job_id: The job id from transcribe_audio.
+                job_id: The job id from transcribe_audio or listen_audio.
             """
             return ctx.jobs.report(job_id, folder=ctx.outputs.base_directory(),
                                    wording=_STATUS, completed=_completed)
@@ -108,8 +108,14 @@ class AudioServer(BaseMediaServer):
                                end: str | float | None = None, timestamps: bool = False,
                                model: str | None = None) -> str:
             """Answer a question about an audio (or video) file by listening to it: who speaks,
-            tone, music and other sounds, summaries, translation. The whole recording is sent in
-            one request and never split, so the answer can span it.
+            tone, music and other sounds, summaries, translation, as a background job. The whole
+            recording is sent in one request and never split, so the answer can span it.
+
+            Answers at once with a job id; a long recording takes minutes. Then call
+            check_audio_status(job_id) about every 30 seconds until it reports completed, which
+            returns the full answer and the .txt file it was saved to. Never call listen_audio
+            again with the same question while waiting: the same request is recognised for a
+            few minutes, but a changed one (another `prompt` too) starts (and bills) a new job.
 
             Args:
                 path: Local path or http(s) URL of the recording.
@@ -121,8 +127,9 @@ class AudioServer(BaseMediaServer):
                     `start` it ends with a note saying how many seconds to add.
                 model: Model alias or LiteLLM string. Defaults to the configured `listen_model`.
             """
-            return await listener.ask(path, prompt, start=start, end=end,
-                                      timestamps=timestamps, model=model)
+            plan = await listener.plan(path, prompt, start=start, end=end,
+                                       timestamps=timestamps, model=model)
+            return _begin(ctx.jobs, "listen_audio", plan, "listened to")
 
 
 main = AudioServer.main

@@ -96,21 +96,6 @@ async def compressed(ctx: AppContext, recording: Recording) -> AsyncIterator[Pre
             out.unlink()
 
 
-@contextlib.asynccontextmanager
-async def prepare(ctx: AppContext, source: str, start=None, end=None, *,
-                  max_seconds: float | None = None) -> AsyncIterator[PreparedMedia]:
-    """Both halves at once: resolve, validate, trim to ``start``/``end`` and compress ``source``.
-
-    Temporary files (a download, the compressed audio) are removed on exit, also after errors.
-    """
-    recording = await open_recording(ctx, source, start, end, max_seconds=max_seconds)
-    try:
-        async with compressed(ctx, recording) as audio:
-            yield audio
-    finally:
-        recording.close()
-
-
 async def _probe(ffmpeg: FFmpeg, path: Path):
     try:
         return await ffmpeg.probe(path)

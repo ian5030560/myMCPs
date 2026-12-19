@@ -202,13 +202,13 @@ def mask_file(tmp_path):
 
 
 # ── audio jobs ───────────────────────────────────────────────────────
-async def transcribe_and_wait(server, **args):
-    """Call transcribe_audio and let its job finish. Returns what the agent ends up with, shaped
-    like a tool result: the call's error, the job's failure, or the saved transcript."""
+async def call_and_wait(server, tool, **args):
+    """Call an audio tool and let its job finish. Returns what the agent ends up with, shaped
+    like a tool result: the call's error, the job's failure, or the saved text."""
     from mcp import Client
 
     async with Client(server.mcp) as client:
-        result = await client.call_tool("transcribe_audio", args)
+        result = await client.call_tool(tool, args)
     if result.is_error:
         return result
     job_id = result.content[0].text.split('job_id="')[1].split('"')[0]
@@ -219,3 +219,11 @@ async def transcribe_and_wait(server, **args):
     else:
         text, failed = Path(job.paths[0]).read_text(encoding="utf-8"), False
     return SimpleNamespace(is_error=failed, content=[SimpleNamespace(text=text)])
+
+
+async def transcribe_and_wait(server, **args):
+    return await call_and_wait(server, "transcribe_audio", **args)
+
+
+async def listen_and_wait(server, **args):
+    return await call_and_wait(server, "listen_audio", **args)

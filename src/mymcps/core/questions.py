@@ -2,6 +2,11 @@
 
 Listening to a recording and watching a video run the same steps; the base class owns their order
 and each server fills in what differs. The core names no server (ADR 0004).
+
+The steps come in two halves (ADR 0010): checking, which fails in the tool call, and answering,
+which a job may run later. ``ask()`` does both at once; ``plan()`` checks and returns the job's
+``Plan``. A subclass that only gives ``prepare`` is checked while answering, so it can ``ask()``
+but not ``plan()``.
 """
 
 from __future__ import annotations
@@ -14,7 +19,7 @@ from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
 from .abilities import CHAT
 from .context import AppContext
@@ -25,7 +30,11 @@ from .errors import (
     ProviderError,
     UnsupportedCapabilityError,
 )
+from .jobs import Plan, fingerprint
 from .timing import cite_request, move_cited_times
+
+if TYPE_CHECKING:
+    from .models import ResolvedModel
 
 MB = 1_000_000              # decimal megabytes, as in the vendor limit tables
 
@@ -82,12 +91,53 @@ class MediaLimits:
     max_seconds: float | None = None    # longest media one prompt takes
 
 
+class OpenedMedia(Protocol):
+    """A file that has been checked and is kept until :meth:`close` (a download, say), so the
+    question can be asked later, in a job."""
+
+    start: float        # the range asked for, in seconds into the file
+    end: float
+
+    def close(self) -> None: ...
+
+    async def sha256(self) -> str: ...
+
+
+@dataclass
+class _Deferred:
+    """What ``open`` gives when a subclass only implements ``prepare``: nothing is checked until
+    the question is asked."""
+
+    source: str
+    start: Any
+    end: Any
+
+    def close(self) -> None:
+        pass
+
+    async def sha256(self) -> str:
+        raise NotImplementedError("this question checks its file only while answering, so it "
+                                  "cannot run as a job")
+
+
+@dataclass
+class _Question:
+    """A question that has been checked and not yet asked."""
+
+    resolved: ResolvedModel
+    limits: MediaLimits
+    text: str           # the prompt, with the request for cited times when asked for
+    timestamps: bool
+    opened: OpenedMedia
+
+
 class MediaQuestion(ABC):
     """Ask a model one question about one media file; subclasses give the hooks."""
 
     purpose: ClassVar[str]      # the server's purpose whose model answers
     ability: ClassVar[str]      # what that model must read, besides chat
     noun: ClassVar[str]         # what the file is called in messages: "recording", "video"
+    tool: ClassVar[str]         # the tool that asks, part of a job's fingerprint (``plan`` only)
     advice: ClassVar[str]       # the way forward when the file is too long or too big
 
     def __init__(self, ctx: AppContext):
@@ -95,27 +145,74 @@ class MediaQuestion(ABC):
 
     async def ask(self, source: str, prompt: str, *, start=None, end=None,
                   timestamps: bool = False, model: str | None = None) -> str:
+        """Check and answer in one go, returning the text."""
+        question = await self._check(source, prompt, start, end, timestamps, model)
+        try:
+            return await self._answer(question)
+        finally:
+            question.opened.close()
+
+    async def plan(self, source: str, prompt: str, *, start=None, end=None,
+                   timestamps: bool = False, model: str | None = None) -> Plan:
+        """Everything that can fail before the paid call fails here; the plan's job prepares,
+        uploads, asks, saves the answer as ``answer-*.txt`` and returns its path."""
+        self._ctx.outputs.check_writable()      # before the paid call, not after it
+        question = await self._check(source, prompt, start, end, timestamps, model)
+        opened = question.opened
+        try:
+            digest = await opened.sha256()
+        except BaseException:
+            opened.close()
+            raise
+        # The range as seconds, so 1:00 and 60 are the same request; the bytes, so the same file
+        # by another path or URL is too.
+        key = fingerprint(self.tool, question.resolved.model, opened.start, opened.end, prompt,
+                          timestamps, digest)
+
+        async def run() -> list[Path]:
+            try:
+                answer = await self._answer(question)
+            finally:
+                opened.close()
+            return [self._ctx.outputs.save(answer.encode("utf-8"), "txt", prefix="answer")]
+
+        return Plan(key, run, discard=opened.close)
+
+    async def _check(self, source, prompt, start, end, timestamps, model) -> _Question:
         resolved = self._ctx.models.resolve(self.purpose, model)
         if resolved.supports(CHAT) is False or resolved.supports(self.ability) is False:
             raise UnsupportedCapabilityError(self.cannot_read(resolved))   # an unknown one is tried
         limits = self.limits_for(resolved.vendor)
-        question = prompt + (cite_request(self.noun) if timestamps else "")
+        text = prompt + (cite_request(self.noun) if timestamps else "")
         try:
-            async with self.prepare(source, start, end, limits) as media:
+            opened = await self.open(source, start, end, limits)
+        except MediaTooLong as exc:
+            raise self._too_long(resolved, exc) from exc
+        return _Question(resolved, limits, text, timestamps, opened)
+
+    async def _answer(self, question: _Question) -> str:
+        resolved, limits = question.resolved, question.limits
+        try:
+            async with self.prepared(question.opened, limits) as media:
                 async with self._attached(resolved, media, limits) as part:
-                    reply = await self._complete(resolved, question, part, media, limits)
+                    reply = await self._complete(resolved, question.text, part, media, limits)
                 offset = media.offset
         except MediaTooLong as exc:
-            raise InputError(
-                f"The {self.noun} is {_length(exc.seconds)} long, over the {_length(exc.limit)} "
-                f"{resolved.vendor} takes in one request. {self.advice}") from exc
+            raise self._too_long(resolved, exc) from exc
         except ContextTooLongError as exc:
             # How long is too long depends on the model and the content, so the provider's own
             # words are kept and the way forward added after them.
             raise ContextTooLongError(f"{exc} {self.advice}") from exc
         if not reply:
             raise ProviderError(f"{resolved.model} returned an empty answer.")
-        return move_cited_times(reply, offset, resolved.model) if timestamps else reply
+        if question.timestamps:
+            return move_cited_times(reply, offset, resolved.model)
+        return reply
+
+    def _too_long(self, resolved, exc: MediaTooLong) -> InputError:
+        return InputError(
+            f"The {self.noun} is {_length(exc.seconds)} long, over the {_length(exc.limit)} "
+            f"{resolved.vendor} takes in one request. {self.advice}")
 
     async def _complete(self, resolved, question: str, part: dict, media: PreparedMedia,
                         limits: MediaLimits) -> str:
@@ -190,11 +287,24 @@ class MediaQuestion(ABC):
     def limits_for(self, vendor: str) -> MediaLimits:
         """The vendor's limits for this kind of media."""
 
-    @abstractmethod
+    async def open(self, source: str, start, end, limits: MediaLimits) -> OpenedMedia:
+        """Resolve and check ``source`` and the range: everything that can fail on the input.
+        A range over ``limits.max_seconds`` raises :class:`MediaTooLong`. The caller closes it.
+
+        Override it together with :meth:`prepared` to run as a job; by default nothing is checked
+        here and :meth:`prepare` does it all while answering."""
+        return _Deferred(source, start, end)
+
+    def prepared(self, opened, limits: MediaLimits) -> AbstractAsyncContextManager[PreparedMedia]:
+        """The file ``open`` checked, cut and compressed to send; copies are removed on exit."""
+        return self.prepare(opened.source, opened.start, opened.end, limits)
+
     def prepare(self, source: str, start, end,
                 limits: MediaLimits) -> AbstractAsyncContextManager[PreparedMedia]:
-        """Resolve, check and cut ``source``; everything that can fail on the input fails here.
-        A range over ``limits.max_seconds`` raises :class:`MediaTooLong`."""
+        """Resolve, check and cut ``source`` in one step, for a subclass that does not override
+        :meth:`open` and :meth:`prepared`. A range over ``limits.max_seconds`` raises
+        :class:`MediaTooLong`."""
+        raise NotImplementedError
 
     @abstractmethod
     def inline_part(self, media: PreparedMedia) -> dict:

@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `check_audio_status(job_id)` reports on a `transcribe_audio` job: still running, failed and
-  why, or completed with the full transcript and the path of the `.txt` file it was saved to.
+- `check_audio_status(job_id)` reports on a `transcribe_audio` or `listen_audio` job: still
+  running, failed and why, or completed with the full transcript or answer and the path of the
+  `.txt` file it was saved to.
 - `duplicate_window_minutes` in `[audio]`: how long the same request counts as the same job
   (10 minutes by default).
 
@@ -24,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shows up as a failed job. Sending the same request again within the window returns the
   existing job instead of transcribing (and billing) the recording twice. Transcripts are saved
   as `transcript-*.txt` in the output folder.
+- **`listen_audio` now answers at once with a job id** too; `check_audio_status` returns the
+  answer. A recording over the vendor's length limit and the other problems with the request are
+  still reported by the call itself. The same question about the same recording within the window
+  returns the existing job; another `prompt` is a new job. Answers are saved as `answer-*.txt` in
+  the output folder. `watch_video` is unchanged.
 
 - `transcribe_audio`, `listen_audio` and `watch_video` no longer let LiteLLM resend a failed model
   call on its own, so a vendor never bills a request you did not see. As with image calls, one
