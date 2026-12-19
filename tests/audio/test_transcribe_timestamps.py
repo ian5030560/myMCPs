@@ -1,9 +1,8 @@
 from types import SimpleNamespace
 
 import pytest
-from mcp import Client
 
-from conftest import transcription_response
+from conftest import transcribe_and_wait, transcription_response
 
 pytestmark = pytest.mark.ffmpeg
 
@@ -11,9 +10,7 @@ SEGMENTS = [{"start": 0.0, "text": " Hello."}, {"start": 61.4, "text": " Second 
             {"start": 3725.0, "text": ""}, {"start": 3725.0, "text": "Late."}]
 
 
-async def transcribe(server, **args):
-    async with Client(server.mcp) as client:
-        return await client.call_tool("transcribe_audio", args)
+transcribe = transcribe_and_wait
 
 
 def text_of(result):

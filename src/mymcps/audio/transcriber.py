@@ -20,6 +20,8 @@ from mymcps.core.errors import (
     RateLimitError,
     UnsupportedCapabilityError,
 )
+from mymcps.core.jobs import Plan, fingerprint
+from mymcps.core.models import ResolvedModel
 from mymcps.core.questions import PreparedMedia
 from mymcps.core.responses import Segment, Transcription
 from mymcps.core.timing import format_time
@@ -27,7 +29,7 @@ from mymcps.core.timing import format_time
 from . import ffmpeg_ops
 from .limits import limits_for
 from .planner import plan_chunks
-from .prepare import BYTES_PER_SECOND, prepare
+from .prepare import BYTES_PER_SECOND, Recording, compressed, open_recording
 from .timestamps import group_words, mark_segments
 
 # A chunk is planned to fill this much of what one request carries, leaving room for headers.
@@ -55,24 +57,72 @@ class _Chunk:
     end: float
 
 
+@dataclass
+class _Request:
+    """A transcription that has been checked and not yet run."""
+    resolved: ResolvedModel
+    recording: Recording
+    language: str | None
+    timestamps: bool
+
+
 class Transcriber:
     def __init__(self, ctx: AppContext):
         self._ctx = ctx
 
     async def transcribe(self, source: str, *, start=None, end=None, language: str | None = None,
                          timestamps: bool = False, model: str | None = None) -> str:
+        """Check and transcribe in one go, returning the text (tests, other callers)."""
+        request = await self._check(source, start, end, language, timestamps, model)
+        try:
+            return await self._text(request)
+        finally:
+            request.recording.close()
+
+    async def plan(self, source: str, *, start=None, end=None, language: str | None = None,
+                   timestamps: bool = False, model: str | None = None) -> Plan:
+        """Everything that can fail before the paid call fails here; the plan's job compresses,
+        splits, transcribes, saves the text as ``transcript-*.txt`` and returns its path."""
+        self._ctx.outputs.check_writable()      # before the paid call, not after it
+        request = await self._check(source, start, end, language, timestamps, model)
+        recording = request.recording
+        try:
+            digest = await recording.sha256()
+        except BaseException:
+            recording.close()
+            raise
+        # The range as seconds, so 1:00 and 60 are the same request; the bytes, so the same
+        # recording by another path or URL is too.
+        key = fingerprint("transcribe_audio", request.resolved.model, recording.start,
+                          recording.end, language, timestamps, digest)
+
+        async def run() -> list[Path]:
+            try:
+                text = await self._text(request)
+            finally:
+                recording.close()
+            return [self._ctx.outputs.save(text.encode("utf-8"), "txt", prefix="transcript")]
+
+        return Plan(key, run, discard=recording.close)
+
+    async def _check(self, source, start, end, language, timestamps, model) -> _Request:
         resolved = self._ctx.models.resolve("transcribe", model)
         if resolved.supports(TRANSCRIPTION) is False:
             raise UnsupportedCapabilityError(
                 f"{resolved.model} does not transcribe speech. Set `transcribe_model` to a "
                 "transcription model (for example openai/whisper-1).")
+        recording = await open_recording(self._ctx, source, start, end)
+        return _Request(resolved, recording, language, timestamps)
+
+    async def _text(self, request: _Request) -> str:
+        resolved, timestamps = request.resolved, request.timestamps
         kw: dict = {}
-        if language:
-            kw["language"] = language
+        if request.language:
+            kw["language"] = request.language
         if timestamps:
             kw.update(_timing_params(resolved.vendor))
         limits = limits_for(resolved.vendor)
-        async with prepare(self._ctx, source, start, end) as audio:
+        async with compressed(self._ctx, request.recording) as audio:
             seconds = limits.transcribe_seconds
             if timestamps and limits.timed_transcribe_seconds is not None:
                 seconds = limits.timed_transcribe_seconds

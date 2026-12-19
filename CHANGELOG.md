@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `check_audio_status(job_id)` reports on a `transcribe_audio` job: still running, failed and
+  why, or completed with the full transcript and the path of the `.txt` file it was saved to.
+- `duplicate_window_minutes` in `[audio]`: how long the same request counts as the same job
+  (10 minutes by default).
+
 ### Changed
+
+- **`transcribe_audio` now answers at once with a job id** instead of the transcript, so a long
+  recording no longer outlasts the client's wait. Call `check_audio_status` about every 30
+  seconds to get the transcript. Problems with the request (no model set, a bad `start` or `end`,
+  an unreadable file, a failed download, an output folder that cannot be written) are still
+  reported by the call itself; a problem with the model call, such as a missing API key, now
+  shows up as a failed job. Sending the same request again within the window returns the
+  existing job instead of transcribing (and billing) the recording twice. Transcripts are saved
+  as `transcript-*.txt` in the output folder.
 
 - `transcribe_audio`, `listen_audio` and `watch_video` no longer let LiteLLM resend a failed model
   call on its own, so a vendor never bills a request you did not see. As with image calls, one

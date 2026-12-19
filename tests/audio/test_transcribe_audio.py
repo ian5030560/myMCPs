@@ -5,15 +5,13 @@ import pytest
 import respx
 from mcp import Client
 
-from conftest import transcription_response
+from conftest import transcribe_and_wait, transcription_response
 from mymcps.audio.server import AudioServer
 
 pytestmark = pytest.mark.ffmpeg
 
 
-async def transcribe(server, **args):
-    async with Client(server.mcp) as client:
-        return await client.call_tool("transcribe_audio", args)
+transcribe = transcribe_and_wait
 
 
 def text_of(result):
@@ -23,7 +21,7 @@ def text_of(result):
 async def test_the_tools_are_listed(server):
     async with Client(server.mcp) as client:
         names = {t.name for t in (await client.list_tools()).tools}
-    assert names == {"list_models", "transcribe_audio", "listen_audio"}
+    assert names == {"list_models", "transcribe_audio", "listen_audio", "check_audio_status"}
 
 
 async def test_returns_the_transcript(server, fake_litellm, tone):

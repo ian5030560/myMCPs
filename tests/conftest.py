@@ -199,3 +199,23 @@ def mask_file(tmp_path):
     path = tmp_path / "mask.png"
     img.save(path)
     return path
+
+
+# ── audio jobs ───────────────────────────────────────────────────────
+async def transcribe_and_wait(server, **args):
+    """Call transcribe_audio and let its job finish. Returns what the agent ends up with, shaped
+    like a tool result: the call's error, the job's failure, or the saved transcript."""
+    from mcp import Client
+
+    async with Client(server.mcp) as client:
+        result = await client.call_tool("transcribe_audio", args)
+    if result.is_error:
+        return result
+    job_id = result.content[0].text.split('job_id="')[1].split('"')[0]
+    await server.ctx.jobs.settle()
+    job = server.ctx.jobs.get(job_id)
+    if job.status != "completed":
+        text, failed = job.error, True
+    else:
+        text, failed = Path(job.paths[0]).read_text(encoding="utf-8"), False
+    return SimpleNamespace(is_error=failed, content=[SimpleNamespace(text=text)])
