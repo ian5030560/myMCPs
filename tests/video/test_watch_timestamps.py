@@ -1,14 +1,12 @@
 import pytest
-from mcp import Client
 
-from conftest import completion_response
+from conftest import call_and_wait, completion_response
 
 pytestmark = pytest.mark.ffmpeg
 
 
 async def watch(server, **args):
-    async with Client(server.mcp) as client:
-        return await client.call_tool("watch_video", args)
+    return await call_and_wait(server, "watch_video", **args)
 
 
 def text_of(result):

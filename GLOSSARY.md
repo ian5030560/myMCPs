@@ -61,7 +61,7 @@ A black-and-white image the same shape as the image being edited; white marks th
 _Avoid_: Stencil, alpha map
 
 **Job**:
-One model call running in the background: an image generation or edit, a transcription, or a question about a recording. The tool answers at once with the job's id, and the server's status tool reports whether it is running, completed (with the result), failed (with the reason) or interrupted (the server that ran it stopped). The same request sent again within a few minutes is the same job.
+One model call running in the background: an image generation or edit, a transcription, or a question about a recording or a video. The tool answers at once with the job's id, and the server's status tool reports whether it is running, completed (with the result), failed (with the reason) or interrupted (the server that ran it stopped). The same request sent again within a few minutes is the same job.
 _Avoid_: Task (a different feature of the MCP protocol), request
 
 ### Audio

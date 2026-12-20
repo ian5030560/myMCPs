@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from conftest import VIDEO_MODELS, completion_response
+from conftest import VIDEO_MODELS, call_and_wait, completion_response
 from mymcps.core.config import ModelSpec
 from mymcps.video import limits
 from mymcps.video.server import VideoServer
@@ -14,8 +14,7 @@ pytestmark = pytest.mark.ffmpeg
 
 
 async def watch(server, **args):
-    async with Client(server.mcp) as client:
-        return await client.call_tool("watch_video", args)
+    return await call_and_wait(server, "watch_video", **args)
 
 
 def text_of(result):

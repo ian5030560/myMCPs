@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `check_video_status(job_id)` reports on a `watch_video` job: still running, failed and why, or
+  completed with the full answer and the path of the `.txt` file it was saved to.
+- `duplicate_window_minutes` in `[video]`: how long the same request counts as the same job
+  (10 minutes by default).
+
+### Changed
+
+- **`watch_video` now answers at once with a job id** instead of the answer, so a question about a
+  long video no longer outlasts the client's wait. Call `check_video_status` about every 30
+  seconds to get the answer. A video over a vendor's fixed length limit and the other problems
+  with the request (no model set, a model that cannot read video, a bad `start` or `end`, an
+  unreadable file, a failed download, an output folder that cannot be written) are still reported
+  by the call itself; a problem with the model call, such as a missing API key, now shows up as a
+  failed job. The same question about the same video within the window returns the existing job;
+  another `prompt` is a new job. Answers are saved as `answer-*.txt` in the output folder.
+  `extract_frames` and `video_info` are unchanged.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

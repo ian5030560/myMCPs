@@ -18,6 +18,7 @@ class Watcher(MediaQuestion):
     purpose = "watch"
     ability = VIDEO_INPUT
     noun = "video"
+    tool = "watch_video"
     advice = (
         "`watch_video` never splits a video, because only you know whether your question "
         "survives being split. Either (1) look at it part by part with `start` and `end`, "

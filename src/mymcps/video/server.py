@@ -1,14 +1,28 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from mymcps.core.abilities import WATCHES_VIDEO
+from mymcps.core.jobs import Job, StatusWording
 from mymcps.core.server import BaseMediaServer
 from mymcps.core.spec import Purpose, SectionField, ServerSpec
 
 from .frames import DEFAULT_MAX_SIDE, FrameExtractor
 from .info import VideoInfo
 from .watcher import Watcher
+
+_STATUS = StatusWording(noun="answer", plural="answers (.txt)", interval=30)
+
+
+def _completed(job: Job) -> list:
+    """A finished job's answer, read back from the file it was saved to."""
+    path = Path(job.paths[0])
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"The answer was saved to {path}, but it cannot be read now: {exc}"]
+    return [f"Saved to {path}\n\n{text}"]
 
 
 class VideoServer(BaseMediaServer):
@@ -17,23 +31,36 @@ class VideoServer(BaseMediaServer):
     ), fields=(
         # How many images extract_frames attaches to one answer (the rest are saved and listed).
         SectionField("max_returned_frames", positive=True),
+        # Minutes in which the same request counts as the same job (see check_video_status).
+        SectionField("duplicate_window_minutes", positive=True),
     ))
     instructions = (
         "Understand videos. `source` is a local path or an http(s) URL of a video file (not a "
-        "web page). `start` and `end` take seconds, mm:ss or hh:mm:ss.")
+        "web page). `start` and `end` take seconds, mm:ss or hh:mm:ss. watch_video runs as a "
+        "background job: it answers at once with a job id; call check_video_status about every "
+        "30 seconds until the answer comes back, and never send the same request again while "
+        "waiting.")
     default_port = 8702
 
     def register_tools(self) -> None:
-        info, frames, watcher = VideoInfo(self.ctx), FrameExtractor(self.ctx), Watcher(self.ctx)
+        ctx = self.ctx
+        info, frames, watcher = VideoInfo(ctx), FrameExtractor(ctx), Watcher(ctx)
 
         @self.mcp.tool()
         async def watch_video(source: str, prompt: str, start: str | float | None = None,
                               end: str | float | None = None, timestamps: bool = False,
                               model: str | None = None) -> str:
             """Answer a question about a video by giving the whole video, sound included, to a
-            model that reads video: what happens, who says what, what is on screen and when.
-            The video is sent in one request and never split, so the answer can span it. A very
-            large video is compressed first; one that is still too long fails with advice.
+            model that reads video: what happens, who says what, what is on screen and when,
+            as a background job. The video is sent in one request and never split, so the
+            answer can span it. A very large video is compressed first; one that is still too
+            long fails with advice.
+
+            Answers at once with a job id; a long video takes minutes. Then call
+            check_video_status(job_id) about every 30 seconds until it reports completed, which
+            returns the full answer and the .txt file it was saved to. Never call watch_video
+            again with the same question while waiting: the same request is recognised for a
+            few minutes, but a changed one (another `prompt` too) starts (and bills) a new job.
 
             Args:
                 source: Local path or http(s) URL of the video file (not a web page).
@@ -45,8 +72,31 @@ class VideoServer(BaseMediaServer):
                     `start` it ends with a note saying how many seconds to add.
                 model: Model alias or LiteLLM string. Defaults to the configured `watch_model`.
             """
-            return await watcher.ask(source, prompt, start=start, end=end,
-                                     timestamps=timestamps, model=model)
+            plan = await watcher.plan(source, prompt, start=start, end=end,
+                                      timestamps=timestamps, model=model)
+            job, existing = ctx.jobs.begin("watch_video", plan)
+            head = (f"The same request is already job {job.id} ({job.status}); nothing new was "
+                    "sent." if existing else
+                    f"Started job {job.id}. The video is being watched in the background; a "
+                    "long video can take several minutes.")
+            return (f'{head}\nNext: call check_video_status(job_id="{job.id}"), waiting about '
+                    "30 seconds between calls. Do NOT call watch_video again with the same "
+                    "arguments: that is billed twice.")
+
+        @self.mcp.tool()
+        async def check_video_status(job_id: str) -> list:
+            """Report on a job started by watch_video.
+
+            Returns the status (running, completed, failed, interrupted or unknown). A completed
+            job comes with the full answer and the path of the .txt file it was saved to. While a
+            job is running, call this again about every 30 seconds; never start the same
+            request again.
+
+            Args:
+                job_id: The job id from watch_video.
+            """
+            return ctx.jobs.report(job_id, folder=ctx.outputs.base_directory(),
+                                   wording=_STATUS, completed=_completed)
 
         @self.mcp.tool()
         async def video_info(source: str) -> dict[str, Any]:

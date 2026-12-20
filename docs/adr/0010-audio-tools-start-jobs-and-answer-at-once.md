@@ -27,3 +27,13 @@
 - Downloading a URL and hashing a recording of several hundred megabytes delay the immediate reply by a few seconds.
 - A server stopped in the middle of a job leaves that job's temporary files in the system's temporary folder.
 - The tools' answers change shape, so the next release is 0.2.0.
+
+## Later: video
+
+`watch_video` became a job too, with the same reasons (a question about a long video outlasts the client's wait, and the agent sends it again). Everything under "Decisions" applies unchanged: every call is a job, what can fail fails in the call (including the vendor's fixed length cap), the fingerprint is the tool, the resolved model, `start` and `end` as seconds, `prompt`, `timestamps` and the SHA-256 of the video, the result is an `answer-*.txt` file kept by the job record, and the window is `duplicate_window_minutes`, now also in `[video]`. Cutting and re-encoding run in the job, as compression does for audio.
+
+What differs:
+
+- **The status tool is `check_video_status`**, one per server as decided above; it reports on `watch_video` only.
+- **`extract_frames` and `video_info` stay direct.** They call no model, so nothing can be billed after a client gives up, and seeking for frames is quick.
+- **The question flow has one route.** `Watcher` gives `open` and `prepared`, so `MediaQuestion.plan()` serves it as it serves `Listener`; the earlier note that `watch_video` keeps calling `ask()` no longer holds.
