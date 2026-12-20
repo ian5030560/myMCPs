@@ -78,6 +78,31 @@ class StatusWording:
     interval: int       # seconds the agent should wait between two status calls
 
 
+def started_message(jobs: JobManager, tool: str, status_tool: str, plan: Plan, *,
+                    subject: str, work: str) -> str:
+    """A text tool's immediate answer: start the job, or point at the one that already serves the
+    same request. ``subject`` is what is worked on ("recording"), ``work`` what is done to it
+    ("transcribed")."""
+    job, existing = jobs.begin(tool, plan)
+    head = (f"The same request is already job {job.id} ({job.status}); nothing new was sent."
+            if existing else
+            f"Started job {job.id}. The {subject} is being {work} in the background; a long "
+            f"{subject} can take several minutes.")
+    return (f'{head}\nNext: call {status_tool}(job_id="{job.id}"), waiting about '
+            f"30 seconds between calls. Do NOT call {tool} again with the same arguments: "
+            "that is billed twice.")
+
+
+def saved_text(job: Job, noun: str = "result") -> list:
+    """A finished text job's reply: the file it was saved to, then its text read back from it."""
+    path = Path(job.paths[0])
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"The {noun} was saved to {path}, but it cannot be read now: {exc}"]
+    return [f"Saved to {path}\n\n{text}"]
+
+
 class JobManager:
     def __init__(self, directory: Callable[[], Path],
                  clock: Callable[[], float] = time.time, window: float = DEFAULT_WINDOW):

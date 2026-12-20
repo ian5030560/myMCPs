@@ -227,3 +227,29 @@ async def transcribe_and_wait(server, **args):
 
 async def listen_and_wait(server, **args):
     return await call_and_wait(server, "listen_audio", **args)
+
+
+# ── tool calls that start jobs ───────────────────────────────────────────────────────────
+async def call(server, tool, **args):
+    """One tool call through the in-memory client."""
+    from mcp import Client
+
+    async with Client(server.mcp) as client:
+        return await client.call_tool(tool, args)
+
+
+def text_of(result):
+    return result.content[0].text
+
+
+def job_id(result):
+    """The id a job-starting tool's answer tells the agent to check."""
+    import re
+
+    return re.search(r'job_id="([0-9a-f]+)"', text_of(result)).group(1)
+
+
+def no_job(server):
+    """True when the server has recorded no job."""
+    folder = server.ctx.outputs.base_directory() / ".jobs"
+    return not folder.exists() or not list(folder.glob("*.json"))

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from mymcps.core.jobs import JobManager, Plan, StatusWording
+from mymcps.core.jobs import Job, JobManager, Plan, StatusWording, saved_text, started_message
 
 IMAGE = StatusWording(noun="image", plural="images", interval=20)
 FOLDER = Path("C:/out")
@@ -110,3 +110,46 @@ def test_the_noun_and_interval_come_from_the_server(jobs):
                           interval=30)
     reply = jobs.report("0123456789ab", folder=FOLDER, wording=audio, completed=completed)
     assert "If the transcript or answer is still wanted" in reply[0]
+
+
+# ── the replies the text tools share ─────────────────────────────────────────────────────
+
+async def test_started_message_names_the_job_and_the_next_call(jobs):
+    async def run():
+        return []
+
+    text = started_message(jobs, "watch_video", "check_video_status", plan(run),
+                           subject="video", work="watched")
+    job_id = jobs.get(text.split("job ")[1].split(".")[0]).id
+    assert f"Started job {job_id}. The video is being watched" in text
+    assert f'check_video_status(job_id="{job_id}")' in text and "30 seconds" in text
+    assert "Do NOT call watch_video again with the same arguments" in text
+    await jobs.settle()
+
+
+async def test_started_message_for_a_repeat_points_at_the_existing_job(jobs):
+    gate = asyncio.Event()
+
+    async def run():
+        await gate.wait()
+        return []
+
+    first = started_message(jobs, "t", "check_t", plan(run), subject="video", work="watched")
+    second = started_message(jobs, "t", "check_t", plan(run), subject="video", work="watched")
+    assert "nothing new was sent" in second and "Started job" in first
+    gate.set()
+    await jobs.settle()
+
+
+def test_saved_text_returns_the_path_and_the_text(jobs, tmp_path):
+    saved = tmp_path / "answer.txt"
+    saved.write_text("hello", encoding="utf-8")
+    job = Job("a", "t", "f", 0.0, "completed", paths=[str(saved)])
+    assert saved_text(job) == [f"Saved to {saved}\n\nhello"]
+
+
+def test_saved_text_says_so_when_the_file_cannot_be_read(tmp_path):
+    missing = tmp_path / "gone.txt"
+    job = Job("a", "t", "f", 0.0, "completed", paths=[str(missing)])
+    [text] = saved_text(job, "answer")
+    assert text.startswith(f"The answer was saved to {missing}, but it cannot be read now")

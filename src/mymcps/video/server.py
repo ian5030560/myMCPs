@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from mymcps.core.abilities import WATCHES_VIDEO
-from mymcps.core.jobs import Job, StatusWording
+from mymcps.core.jobs import StatusWording, saved_text, started_message
 from mymcps.core.server import BaseMediaServer
 from mymcps.core.spec import Purpose, SectionField, ServerSpec
 
@@ -13,16 +12,6 @@ from .info import VideoInfo
 from .watcher import Watcher
 
 _STATUS = StatusWording(noun="answer", plural="answers (.txt)", interval=30)
-
-
-def _completed(job: Job) -> list:
-    """A finished job's answer, read back from the file it was saved to."""
-    path = Path(job.paths[0])
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        return [f"The answer was saved to {path}, but it cannot be read now: {exc}"]
-    return [f"Saved to {path}\n\n{text}"]
 
 
 class VideoServer(BaseMediaServer):
@@ -74,14 +63,8 @@ class VideoServer(BaseMediaServer):
             """
             plan = await watcher.plan(source, prompt, start=start, end=end,
                                       timestamps=timestamps, model=model)
-            job, existing = ctx.jobs.begin("watch_video", plan)
-            head = (f"The same request is already job {job.id} ({job.status}); nothing new was "
-                    "sent." if existing else
-                    f"Started job {job.id}. The video is being watched in the background; a "
-                    "long video can take several minutes.")
-            return (f'{head}\nNext: call check_video_status(job_id="{job.id}"), waiting about '
-                    "30 seconds between calls. Do NOT call watch_video again with the same "
-                    "arguments: that is billed twice.")
+            return started_message(ctx.jobs, "watch_video", "check_video_status", plan,
+                                   subject="video", work="watched")
 
         @self.mcp.tool()
         async def check_video_status(job_id: str) -> list:
@@ -96,7 +79,8 @@ class VideoServer(BaseMediaServer):
                 job_id: The job id from watch_video.
             """
             return ctx.jobs.report(job_id, folder=ctx.outputs.base_directory(),
-                                   wording=_STATUS, completed=_completed)
+                                   wording=_STATUS,
+                                   completed=lambda job: saved_text(job, "answer"))
 
         @self.mcp.tool()
         async def video_info(source: str) -> dict[str, Any]:

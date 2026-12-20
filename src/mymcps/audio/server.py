@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from mymcps.core.abilities import HEARS_AUDIO, TRANSCRIBES
-from mymcps.core.jobs import Job, JobManager, Plan, StatusWording
+from mymcps.core.jobs import StatusWording, saved_text, started_message
 from mymcps.core.server import BaseMediaServer
 from mymcps.core.spec import Purpose, SectionField, ServerSpec
 
@@ -12,28 +10,6 @@ from .transcriber import Transcriber
 
 _STATUS = StatusWording(noun="transcript or answer", plural="transcripts and answers (.txt)",
                         interval=30)
-
-
-def _begin(jobs: JobManager, tool: str, plan: Plan, work: str) -> str:
-    """Start the job, or point at the one that already serves the same request."""
-    job, existing = jobs.begin(tool, plan)
-    head = (f"The same request is already job {job.id} ({job.status}); nothing new was sent."
-            if existing else
-            f"Started job {job.id}. The recording is being {work} in the background; a long "
-            "recording can take several minutes.")
-    return (f'{head}\nNext: call check_audio_status(job_id="{job.id}"), waiting about '
-            f"30 seconds between calls. Do NOT call {tool} again with the same arguments: "
-            "that is billed twice.")
-
-
-def _completed(job: Job) -> list:
-    """A finished job's text, read back from the file it was saved to."""
-    path = Path(job.paths[0])
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        return [f"The result was saved to {path}, but it cannot be read now: {exc}"]
-    return [f"Saved to {path}\n\n{text}"]
 
 
 class AudioServer(BaseMediaServer):
@@ -86,7 +62,8 @@ class AudioServer(BaseMediaServer):
             """
             plan = await transcriber.plan(path, start=start, end=end, language=language,
                                           timestamps=timestamps, model=model)
-            return _begin(ctx.jobs, "transcribe_audio", plan, "transcribed")
+            return started_message(ctx.jobs, "transcribe_audio", "check_audio_status", plan,
+                                   subject="recording", work="transcribed")
 
         @self.mcp.tool()
         async def check_audio_status(job_id: str) -> list:
@@ -101,7 +78,7 @@ class AudioServer(BaseMediaServer):
                 job_id: The job id from transcribe_audio or listen_audio.
             """
             return ctx.jobs.report(job_id, folder=ctx.outputs.base_directory(),
-                                   wording=_STATUS, completed=_completed)
+                                   wording=_STATUS, completed=saved_text)
 
         @self.mcp.tool()
         async def listen_audio(path: str, prompt: str, start: str | float | None = None,
@@ -129,7 +106,8 @@ class AudioServer(BaseMediaServer):
             """
             plan = await listener.plan(path, prompt, start=start, end=end,
                                        timestamps=timestamps, model=model)
-            return _begin(ctx.jobs, "listen_audio", plan, "listened to")
+            return started_message(ctx.jobs, "listen_audio", "check_audio_status", plan,
+                                   subject="recording", work="listened to")
 
 
 main = AudioServer.main

@@ -10,23 +10,10 @@ import pytest
 import respx
 from mcp import Client
 
-from conftest import AUDIO_MODELS, transcription_response
+from conftest import AUDIO_MODELS, call, job_id, no_job, text_of, transcription_response
 from mymcps.audio.server import AudioServer
 
 pytestmark = pytest.mark.ffmpeg
-
-
-async def call(server, tool, **args):
-    async with Client(server.mcp) as client:
-        return await client.call_tool(tool, args)
-
-
-def text_of(result):
-    return result.content[0].text
-
-
-def job_id(result):
-    return re.search(r'job_id="([0-9a-f]+)"', text_of(result)).group(1)
 
 
 async def test_the_call_answers_with_a_job_and_the_model_runs_in_the_background(
@@ -145,11 +132,6 @@ async def test_no_temporary_files_remain_after_a_failed_job(
 
 
 # ── errors come back from the call, with no job ──────────────────────────────────────────
-
-def no_job(server):
-    folder = server.ctx.outputs.base_directory() / ".jobs"
-    return not folder.exists() or not list(folder.glob("*.json"))
-
 
 @respx.mock
 async def test_a_url_that_cannot_be_downloaded(server, fake_litellm):

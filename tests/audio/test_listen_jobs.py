@@ -8,29 +8,11 @@ from types import SimpleNamespace
 import pytest
 from mcp import Client
 
-from conftest import AUDIO_MODELS, completion_response
+from conftest import AUDIO_MODELS, call, completion_response, job_id, no_job, text_of
 from mymcps.audio import limits
 from mymcps.audio.server import AudioServer
 
 pytestmark = pytest.mark.ffmpeg
-
-
-async def call(server, tool, **args):
-    async with Client(server.mcp) as client:
-        return await client.call_tool(tool, args)
-
-
-def text_of(result):
-    return result.content[0].text
-
-
-def job_id(result):
-    return re.search(r'job_id="([0-9a-f]+)"', text_of(result)).group(1)
-
-
-def no_job(server):
-    folder = server.ctx.outputs.base_directory() / ".jobs"
-    return not folder.exists() or not list(folder.glob("*.json"))
 
 
 async def test_the_call_answers_with_a_job_and_the_model_runs_in_the_background(
