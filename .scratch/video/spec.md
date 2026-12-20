@@ -155,3 +155,86 @@ Decided in a grilling session after research found the audio and video question 
   The error is not recognised by its wording, because LiteLLM 1.104.0 has no reliable mark for "request too large". A vendor or limit that is not listed still means nothing is refused and nothing is added.
 - **Too long for the vendor's cap**: the message names the vendor ("over the 3.0 hours <vendor> takes in one request"). The two ways forward are unchanged.
 - The tool's method is `ask()`, shared with `listen_audio`. The tool's name and parameters are unchanged.
+
+
+# Change: watch_video starts jobs, and video ships as a bundle (extends ADR 0010)
+
+Decided in a grilling session after the audio tools became jobs (release 0.2.0). The reasons are those of ADR 0010 and issue #18: a model call about a long recording outlasts the client's wait, the vendor may still bill it, and the agent tends to send it again. `watch_video` has the same problem, and more of it: a cut or re-encoded video is prepared in the tool before the model is called. Measured so far: a 12.6 MB video took 9.9 s and a 61.9 MB one (through the Files API) 32.6 s, both short and cheap to re-encode; a 2.8 hour black video cut with `end` took 47 s. A real video of several hours with a range cut out has not been measured. Claude Code over stdio gives up after about 60 s; Claude Desktop's local chat waited at least 138 s. The `video` server also gets a bundle, the third after `image` and `audio`. Both ship in 0.3.0, because the new `watch_video` answer breaks callers.
+
+## Problem Statement
+
+A Claude Desktop user who wants the video tools faces the manual setup the other two bundles removed: Python, a virtual environment, pip with a constraints file and a hand-edited JSON file. Adding the bundle as it is would make it worse, because asking a question about a long video can take longer than the client waits: the agent sees nothing, the vendor may still bill the call, and the agent sends it again.
+
+## Solution
+
+`watch_video` answers at once with a job id, as `listen_audio` does; the new `check_video_status` reports on it and returns the answer and the `.txt` file it was saved to. Everything that can fail before the paid call still fails in the call itself. `extract_frames` and `video_info` call no model, cost nothing and stay as they are. The `video` server is also packed as an MCP Bundle with the same build command as `image` and `audio`.
+
+## User Stories
+
+1. As a Claude Code user, I want `watch_video` to answer at once with a job id, so that a question about a long video does not run past the client's wait.
+2. As an agent, I want `check_video_status(job_id)` to tell me whether the job is running, completed, failed or interrupted, so that I know whether to keep waiting.
+3. As an agent, I want a running job to say how long it has run and when to ask again (about 30 seconds), so that I do not poll too often or send the question again.
+4. As an agent, I want a completed job to return the full answer and the path of the `.txt` file it was saved to, so that I can quote it or read it again later.
+5. As a user, I want the answer saved as `answer-*.txt` in the output folder, so that it survives a restart of the server.
+6. As a user, I want a missing key, an unknown model or a vendor error to show as a failed job with the reason, so that I can fix the configuration and ask again.
+7. As a user, I want a missing `watch_model`, a model that cannot read video, a bad `start` or `end`, an unreadable file, a failed download, an output folder that cannot be written and a video over the vendor's fixed length limit to be reported by the call itself, so that no job is created and nothing is billed.
+8. As a user, I want the two ways forward (`start`/`end`, or `extract_frames`) in the message about a video that is too long, so that I know what to do next; as before they come from the call for a fixed cap and from the failed job when the vendor decides.
+9. As an agent, I want the same question about the same video sent twice to give the same job id, so that a resend is never billed twice.
+10. As an agent, I want a different `prompt`, `start`, `end`, `timestamps` or model to be a new job, so that I can ask several questions about one video.
+11. As an agent, I want `1:00` and `60` to count as the same `start`, and the same video by another path or URL to count as the same video, so that a resend is recognised however it is written.
+12. As a user, I want the window in which the same request counts as the same job to be `duplicate_window_minutes` in `[video]`, 10 minutes by default, so that I can change it as I can for image and audio.
+13. As a user, I want the video I passed by URL to be deleted when the job ends or when the request turns out to be a repeat, so that the system's temporary folder does not fill up.
+14. As a user, I want the cut or re-encoded copy and an uploaded file to be deleted when the job ends, also when it fails, so that nothing stays on my disk or at the vendor.
+15. As an agent, I want a restarted server to report a job it can no longer find running as interrupted and name the output folder, so that I look there before asking again.
+16. As an agent, I want `extract_frames` and `video_info` to keep answering directly, so that looking at frames stays quick.
+17. As an agent, I want times cited in an answer to be counted from the start of the original video, as before, with or without `start`.
+18. As a Claude Desktop user without Python, I want to install the video server by opening one file, so that I do not need a terminal.
+19. As a Claude Desktop user, I want the install form to ask for one optional field, the configuration file, so that the video bundle behaves like the other two.
+20. As a Windows or macOS user, I want the bundle to install with everything it needs, ffmpeg and pillow included, so that `extract_frames` returns pictures and `grid` works.
+21. As a user, I want the bundle to offer all three tools, `watch_video`, `extract_frames` and `video_info`, so that nothing is missing compared with the pip install.
+22. As a maintainer, I want `python bundle/build.py video --pack` to work like the other two builds, so that I keep one build.
+23. As a maintainer, I want the wheel check to cover the video extra and fail before packing when a supported platform has no prebuilt wheel for it, so that a broken bundle is never shipped.
+24. As a maintainer, I want the `image` and `audio` bundles rebuilt at the same version, so that the three bundles are released together.
+25. As a maintainer, I want the video checklist to cover the jobs and the bundle with stable item IDs, so that the manual checks are repeatable and the old run records stay valid.
+26. As a maintainer, I want each question class to give `open` and `prepared`, and the base class to have no second route for `watch_video`, so that a class that forgets a hook fails when it is built and the base class has one flow only.
+27. As a reader of the docs, I want the README of the video server and the root README to say that `watch_video` is a job and that a video bundle exists, so that they match what the tools do.
+
+## Implementation Decisions
+
+- **Every `watch_video` call is a job**, whatever the video's length, so the agent learns one kind of answer (ADR 0010). The tool's name and parameters, `source` included, are unchanged; its answer is a job id and what to do next.
+- **What can fail, fails in the call**, in the order the question template gives: resolve the model and refuse one known not to read video; open the file (download, readable video, a video stream); validate `start`/`end`; the vendor's fixed length cap; check that the output folder can be written; the SHA-256 of the video. **Everything else runs in the job**: cutting and re-encoding, the inline or Files API step, the model call, saving the answer and deleting temporary files. Re-encoding is in the job for the same reason as compression is in audio: its time for a long video is not measured and may itself approach a client's limit.
+- **`Watcher` gives `open` and `prepared`** instead of `prepare`, so `MediaQuestion.plan()` works for it unchanged. `video/prepare.py` comes in two halves like `audio/prepare.py`: the first resolves the input, probes it and checks the range and the cap, and keeps a download until it is closed; the second cuts and re-encodes only when a range is asked for or the file is over the inline limit, and deletes its copy on exit. `opened` and `check_range`, which `extract_frames` and `video_info` use, keep their behaviour.
+- **The base class loses its second route.** `open` and `prepared` become abstract methods; `prepare` and the placeholder that made a class that only gives `prepare` ask without checking are deleted. The test subclass in the core tests gives the two hooks instead. ADR 0009's list of hooks is annotated: `open` and `prepared` take the place of `prepare`.
+- **Fingerprint**: the tool's name, the resolved model, `start` and `end` as seconds, `prompt`, `timestamps`, and the SHA-256 of the video's bytes, as `MediaQuestion.plan()` builds it. The window is `duplicate_window_minutes` in the `[video]` section, a positive section field like the other two servers'. A repeat deletes its own download before the existing id is returned.
+- **The result is a text file** `answer-<time>-<random>.txt` in the output folder, kept by the job record. `watch_video` gets no `output_dir` argument.
+- **`check_video_status`** is the server's one status tool, built on `JobManager.report` with the server's wording: noun "answer", polling interval 30 seconds, `.txt` files. A completed job returns the full answer and the file's path. Its description and the server's instructions say so, as for audio.
+- **`extract_frames` and `video_info` stay direct.** They call no model, so nothing can be billed after a client gives up; frame extraction by seeking is quick.
+- **The model call** already carries `timeout=600` and `max_retries=0` (the question call is shared with audio since 0.2.0).
+- **The bundle**: `bundle/video/manifest.json` follows the audio manifest: name `mymcps-video`, one optional form field (the configuration file, empty default), run as `uv run --frozen --python 3.10 --extra video` starting `mymcps.video.server`, platforms `win32` and `darwin`. The video extra carries ffmpeg and pillow, so the bundle installs both. The build, lock and wheel check take the server's name and need no code change; the wheel check must pass for the video extra on every supported platform before packing.
+- **Release**: 0.3.0, because the answer of `watch_video` changes. The `image` and `audio` bundles are rebuilt at the same version, as their code is unchanged apart from shared core files. The release notes' known limits say what was and was not tried on Claude Desktop.
+- **ADRs**: no new one. ADR 0010 gets a closing section "Later: video" with what was reused (everything in "Decisions") and what differs (the status tool's name, `extract_frames` and `video_info` staying direct, the question flow having one route). ADR 0009 gets the annotation above.
+- **Glossary**: **Job** now also covers a question about a video, and **Bundle** lists `image`, `audio` and `video`. Both change when the feature is done, since the glossary describes what is.
+
+## Testing Decisions
+
+A good test checks what the agent or the user can observe at a tool, a manifest or a document, not how the code gets there. The four seams below already exist; no new seam is added.
+
+- **The video server's tools** (in-memory `mcp.Client(server.mcp)`, `FakeLiteLLM`, the real bundled ffmpeg; the `ffmpeg` marker): a call answers with a job id and the model is called only by the job; `check_video_status` returns the answer and the saved file once settled; each error listed above comes back from the call with no job and no model call; the same request twice gives one job and one model call and leaves no temporary file; `1:00` and `60` are the same request; another `prompt` or model is a new job; a failing model call is a failed job with the reason; a restarted server reports a running record as interrupted; no temporary file remains after success, failure or a repeat; an uploaded file is deleted when the job ends, also when it fails. The existing `watch_video` tests (basic, timestamps, large files) keep their assertions and wait for the job through a shared helper like `call_and_wait` for audio, which the video tests' conftest gives. Prior art: `tests/audio/test_listen_jobs.py`.
+- **The question template** (`tests/core/test_questions.py`, the `Probe` subclass): a subclass that does not give `open` or `prepared` cannot be built; the flow's existing tests keep passing with `Probe` giving the two hooks.
+- **The manifest** (`tests/bundle/test_manifest.py`): the checks are written for every server that has a bundle, so the video manifest is judged by the same rules (one optional empty field, the configuration file passed as the one config variable, no key variable, its own extra and module, the project's declarations) without editing the test. `test_build` and `test_wheels` cover the build and the platform wheels the same way.
+- **The checklist's shape** (`tests/docs/test_manual_testing.py`): the video checklist and every video run record satisfy the structure rules, so each old record gets the new items as skipped.
+- **By hand, before the release** (`docs/manual-testing/video.md`): the jobs against the real vendor, including a question about a video that takes more than 60 s in Claude Code; the bundle's install and first start; a short and a long video asked about in Claude Desktop's local chat; `extract_frames` shown in Claude Desktop with `grid` working. Other bundle items may be skipped, with the reason in the run record.
+
+## Out of Scope
+
+- Making `extract_frames` or `video_info` jobs; they cost nothing and are quick.
+- Renaming `source` to `path` so that the video tools match the audio tools.
+- Progress or finished parts while a job runs, and cancelling a job (issue #7 covers images).
+- A status tool shared by all servers.
+- Cleaning up the temporary files of a job whose server was stopped.
+- Measuring how long cutting and re-encoding takes for a real video of several hours; the manual checks record what is seen.
+- Signing the bundles, and machines other than Windows x64 (the same limits as the other bundles).
+
+## Release
+
+- 0.3.0, with the `video` bundle new and `image` and `audio` rebuilt; the 0.3.0 notes follow the earlier releases. The known limits say which Claude Desktop checks were done.
