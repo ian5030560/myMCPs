@@ -7,9 +7,7 @@ tool call), ``compressed`` does the slow work (and runs in the job, ADR 0010).
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
-import hashlib
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -47,7 +45,7 @@ class Recording:
 
     async def sha256(self) -> str:
         """Digest of the file's bytes: the same recording by any path or URL gives the same."""
-        return await asyncio.to_thread(_sha256, self.media.path)
+        return await self.media.sha256()
 
 
 async def open_recording(ctx: AppContext, source: str, start=None, end=None, *,
@@ -102,10 +100,3 @@ async def _probe(ffmpeg: FFmpeg, path: Path):
     except FFmpegError as exc:
         raise InputError(f"{path.name} is not readable audio or video: {exc}") from exc
 
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while block := handle.read(1 << 20):
-            digest.update(block)
-    return digest.hexdigest()

@@ -5,8 +5,7 @@ and each server fills in what differs. The core names no server (ADR 0004).
 
 The steps come in two halves (ADR 0010): checking, which fails in the tool call, and answering,
 which a job may run later. ``ask()`` does both at once; ``plan()`` checks and returns the job's
-``Plan``. A subclass that only gives ``prepare`` is checked while answering, so it can ``ask()``
-but not ``plan()``.
+``Plan``. Each subclass gives both halves: ``open`` and ``prepared``.
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Protocol
+from typing import TYPE_CHECKING, ClassVar, Protocol
 
 from .abilities import CHAT
 from .context import AppContext
@@ -101,23 +100,6 @@ class OpenedMedia(Protocol):
     def close(self) -> None: ...
 
     async def sha256(self) -> str: ...
-
-
-@dataclass
-class _Deferred:
-    """What ``open`` gives when a subclass only implements ``prepare``: nothing is checked until
-    the question is asked."""
-
-    source: str
-    start: Any
-    end: Any
-
-    def close(self) -> None:
-        pass
-
-    async def sha256(self) -> str:
-        raise NotImplementedError("this question checks its file only while answering, so it "
-                                  "cannot run as a job")
 
 
 @dataclass
@@ -287,24 +269,15 @@ class MediaQuestion(ABC):
     def limits_for(self, vendor: str) -> MediaLimits:
         """The vendor's limits for this kind of media."""
 
+    @abstractmethod
     async def open(self, source: str, start, end, limits: MediaLimits) -> OpenedMedia:
         """Resolve and check ``source`` and the range: everything that can fail on the input.
-        A range over ``limits.max_seconds`` raises :class:`MediaTooLong`. The caller closes it.
+        A range over ``limits.max_seconds`` raises :class:`MediaTooLong`. The caller closes the
+        result, which keeps a download until then."""
 
-        Override it together with :meth:`prepared` to run as a job; by default nothing is checked
-        here and :meth:`prepare` does it all while answering."""
-        return _Deferred(source, start, end)
-
+    @abstractmethod
     def prepared(self, opened, limits: MediaLimits) -> AbstractAsyncContextManager[PreparedMedia]:
         """The file ``open`` checked, cut and compressed to send; copies are removed on exit."""
-        return self.prepare(opened.source, opened.start, opened.end, limits)
-
-    def prepare(self, source: str, start, end,
-                limits: MediaLimits) -> AbstractAsyncContextManager[PreparedMedia]:
-        """Resolve, check and cut ``source`` in one step, for a subclass that does not override
-        :meth:`open` and :meth:`prepared`. A range over ``limits.max_seconds`` raises
-        :class:`MediaTooLong`."""
-        raise NotImplementedError
 
     @abstractmethod
     def inline_part(self, media: PreparedMedia) -> dict:

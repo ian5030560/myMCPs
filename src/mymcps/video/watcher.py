@@ -11,7 +11,7 @@ from mymcps.core.abilities import VIDEO_INPUT
 from mymcps.core.questions import MediaLimits, MediaQuestion, PreparedMedia
 
 from .limits import limits_for
-from .prepare import prepared
+from .prepare import Video, open_video, prepared
 
 
 class Watcher(MediaQuestion):
@@ -32,9 +32,11 @@ class Watcher(MediaQuestion):
     def limits_for(self, vendor: str) -> MediaLimits:
         return limits_for(vendor)
 
-    def prepare(self, source: str, start, end, limits: MediaLimits):
-        return prepared(self._ctx, source, start, end, inline_bytes=limits.inline_bytes,
-                        max_seconds=limits.max_seconds)
+    async def open(self, source: str, start, end, limits: MediaLimits) -> Video:
+        return await open_video(self._ctx, source, start, end, max_seconds=limits.max_seconds)
+
+    def prepared(self, opened: Video, limits: MediaLimits):
+        return prepared(self._ctx, opened, inline_bytes=limits.inline_bytes)
 
     def inline_part(self, media: PreparedMedia) -> dict:
         data = base64.b64encode(media.path.read_bytes()).decode()

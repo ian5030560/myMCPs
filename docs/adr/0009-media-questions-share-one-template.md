@@ -18,3 +18,7 @@
 ## Update (2026-12-18): checks and the call are split for jobs
 
 ADR 0010 adds a plan step to the template: the checks run in the tool call and return the job's plan, and the rest of the steps run in the job. `ask()` still runs both in one go, which is what `watch_video` uses.
+
+## Update (2026-12-20): `prepare` is replaced by `open` and `prepared`
+
+The hook "how its file is prepared" is now two hooks, one for each half of the split above: `open` checks the file and the range (the tool call) and `prepared` cuts or compresses it to send (the job). Both are required; `video` was the last server to give the single `prepare`, and it now gives the two, so the template has one flow. A class that forgets a hook cannot be built. `ask()` still runs both halves in one go, which is what `watch_video` uses until it becomes a job.

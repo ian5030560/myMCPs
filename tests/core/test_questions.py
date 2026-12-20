@@ -25,6 +25,19 @@ SPEC = ServerSpec("probe", purposes=(Purpose("ask", "answering questions about s
 MODEL = "gemini/gemini-2.5-flash"
 
 
+class Opened:
+    """What ``open`` gives: a checked file that is kept until it is closed."""
+
+    def __init__(self, start, end):
+        self.start, self.end = start, end
+
+    def close(self):
+        pass
+
+    async def sha256(self):
+        return "0" * 64
+
+
 class Probe(MediaQuestion):
     purpose, ability, noun = "ask", AUDIO_INPUT, "recording"
     advice = "Try a shorter range with `start` and `end`."
@@ -44,11 +57,14 @@ class Probe(MediaQuestion):
     def limits_for(self, vendor):
         return self.limits
 
-    @contextlib.asynccontextmanager
-    async def prepare(self, source, start, end, limits):
+    async def open(self, source, start, end, limits):
         self.prepared_with = (source, start, end, limits)
         if limits.max_seconds is not None and self.seconds > limits.max_seconds:
             raise MediaTooLong(self.seconds, limits.max_seconds)
+        return Opened(start or 0.0, end or self.seconds)
+
+    @contextlib.asynccontextmanager
+    async def prepared(self, opened, limits):
         yield PreparedMedia(self.file, "audio/mpeg", self.file.stat().st_size, self.offset,
                             self.seconds)
 
@@ -59,6 +75,21 @@ class Probe(MediaQuestion):
 @pytest.fixture
 def ctx(make_ctx):
     return make_ctx(server=SPEC, sections={"probe": {"ask_model": MODEL}})
+
+
+HOOKS = ("cannot_read", "limits_for", "open", "prepared", "inline_part")
+
+
+@pytest.mark.parametrize("missing", HOOKS)
+def test_a_question_that_forgets_a_hook_cannot_be_built(ctx, missing):
+    """Every hook is required, the check (`open`) and the preparing (`prepared`) included, so a
+    class that forgets one fails when it is built, not when the first question is asked."""
+    members = {name: Probe.__dict__[name] for name in HOOKS if name != missing}
+    incomplete = type("Incomplete", (MediaQuestion,), {
+        **members, "purpose": "ask", "ability": AUDIO_INPUT, "noun": "recording",
+        "advice": "Try a shorter range."})
+    with pytest.raises(TypeError, match=missing):
+        incomplete(ctx)
 
 
 def content_sent(fake_litellm, index=0):

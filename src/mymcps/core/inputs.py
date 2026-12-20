@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import contextlib
+import hashlib
 import mimetypes
 import os
 import tempfile
@@ -45,8 +47,20 @@ class MediaInput:
     def read_bytes(self) -> bytes:
         return self.path.read_bytes()
 
+    async def sha256(self) -> str:
+        """Digest of the file's bytes: the same media by any path or URL gives the same."""
+        return await asyncio.to_thread(_sha256, self.path)
+
     def to_data_url(self) -> str:
         return f"data:{self.mime};base64,{base64.b64encode(self.read_bytes()).decode()}"
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while block := handle.read(1 << 20):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 class InputResolver:

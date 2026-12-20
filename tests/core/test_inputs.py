@@ -16,6 +16,16 @@ async def test_local_file(tmp_path):
     assert f.exists()  # local files are never deleted
 
 
+async def test_the_digest_is_of_the_bytes_not_of_the_path(tmp_path):
+    (tmp_path / "a.mp4").write_bytes(b"same bytes")
+    (tmp_path / "b.mp4").write_bytes(b"same bytes")
+    (tmp_path / "c.mp4").write_bytes(b"other bytes")
+    resolver = InputResolver(Settings())
+    digests = [await (await resolver.resolve(str(tmp_path / n))).sha256()
+               for n in ("a.mp4", "b.mp4", "c.mp4")]
+    assert digests[0] == digests[1] != digests[2] and len(digests[0]) == 64
+
+
 async def test_missing_file(tmp_path):
     with pytest.raises(InputNotFoundError):
         await InputResolver(Settings()).resolve(str(tmp_path / "no.mp4"))
