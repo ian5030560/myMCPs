@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Added
 
 - `check_audio_status(job_id)` reports on a `transcribe_audio` or `listen_audio` job: still
@@ -26,11 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   existing job instead of transcribing (and billing) the recording twice. Transcripts are saved
   as `transcript-*.txt` in the output folder.
 - **`listen_audio` now answers at once with a job id** too; `check_audio_status` returns the
-  answer. A recording over the vendor's length limit and the other problems with the request are
+  answer. A recording over a vendor's fixed length limit and the other problems with the request are
   still reported by the call itself. The same question about the same recording within the window
   returns the existing job; another `prompt` is a new job. Answers are saved as `answer-*.txt` in
   the output folder. `watch_video` is unchanged.
-
 - `transcribe_audio`, `listen_audio` and `watch_video` no longer let LiteLLM resend a failed model
   call on its own, so a vendor never bills a request you did not see. As with image calls, one
   request to the model gives up after 10 minutes (a model's `extra` settings can change that); a
@@ -77,7 +78,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First release: the `image`, `video` and `audio` MCP servers, installed with pip.
 - MCP Bundle for the `image` server.
 
-[Unreleased]: https://github.com/ian5030560/myMCPs/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/ian5030560/myMCPs/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ian5030560/myMCPs/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/ian5030560/myMCPs/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ian5030560/myMCPs/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ian5030560/myMCPs/releases/tag/v0.1.0

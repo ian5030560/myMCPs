@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mymcps"
-version = "0.1.2"
+version = "0.2.0"
 description = "MCP servers for image generation, video watching and audio understanding"
 readme = "README.md"
 license = { text = "MIT" }
