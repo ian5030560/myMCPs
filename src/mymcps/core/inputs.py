@@ -65,9 +65,11 @@ def _sha256(path: Path) -> str:
 
 class InputResolver:
     def __init__(self, settings: Settings,
-                 http_client_factory: Callable[..., httpx.AsyncClient] = httpx.AsyncClient):
+                 http_client_factory: Callable[..., httpx.AsyncClient] = httpx.AsyncClient,
+                 download_dir: Path | None = None):
         self._settings = settings
         self._client_factory = http_client_factory
+        self._download_dir = download_dir       # None: the system temp folder
 
     async def resolve(self, src: str) -> MediaInput:
         if urlparse(src).scheme in ("http", "https"):
@@ -99,7 +101,10 @@ class InputResolver:
                     suffix = Path(name).suffix or (
                         mimetypes.guess_extension(
                             resp.headers.get("content-type", "").split(";")[0].strip()) or "")
-                    fd, tmp_name = tempfile.mkstemp(suffix=suffix, prefix="mymcps-dl-")
+                    if self._download_dir is not None:
+                        self._download_dir.mkdir(parents=True, exist_ok=True)
+                    fd, tmp_name = tempfile.mkstemp(suffix=suffix, prefix="mymcps-dl-",
+                                                    dir=self._download_dir)
                     tmp_path = Path(tmp_name)
                     size = 0
                     with os.fdopen(fd, "wb") as fh:

@@ -1,3 +1,6 @@
+import tempfile
+from pathlib import Path
+
 import httpx
 import pytest
 import respx
@@ -68,3 +71,20 @@ async def test_url_too_large_and_http_error():
     respx.get("https://h.test/404").mock(return_value=httpx.Response(404))
     with pytest.raises(DownloadError, match="404"):
         await InputResolver(Settings()).resolve("https://h.test/404")
+
+
+@respx.mock
+async def test_a_download_goes_to_the_folder_it_is_given(tmp_path):
+    respx.get("https://h.test/clip.mp4").mock(return_value=httpx.Response(200, content=b"v"))
+    folder = tmp_path / "downloads"            # not there yet: the resolver makes it
+    async with await InputResolver(Settings(), download_dir=folder).resolve(
+            "https://h.test/clip.mp4") as inp:
+        assert inp.path.parent == folder and inp.path.read_bytes() == b"v"
+    assert list(folder.iterdir()) == []
+
+
+@respx.mock
+async def test_without_a_folder_downloads_go_to_the_system_temp_folder():
+    respx.get("https://h.test/clip.mp4").mock(return_value=httpx.Response(200, content=b"v"))
+    async with await InputResolver(Settings()).resolve("https://h.test/clip.mp4") as inp:
+        assert inp.path.parent == Path(tempfile.gettempdir())

@@ -1,11 +1,9 @@
 import base64
-import tempfile
-from pathlib import Path
 
 import pytest
 from mcp import Client
 
-from conftest import VIDEO_MODELS, call_and_wait, completion_response
+from conftest import VIDEO_MODELS, call_and_wait, completion_response, downloaded
 from mymcps.core.config import ModelSpec
 from mymcps.video import limits
 from mymcps.video.server import VideoServer
@@ -189,32 +187,29 @@ async def test_nothing_is_left_behind(server, clip, tone, fake_litellm, workdir)
 
 @pytest.mark.parametrize("args", [{"start": 500}, {"start": 3, "end": 1}])
 async def test_a_downloaded_copy_is_removed_when_the_check_fails(
-        serve_url, clip, fake_litellm, args):
-    before = set(Path(tempfile.gettempdir()).glob("mymcps-dl-*"))
+        serve_url, clip, fake_litellm, downloads, args):
     server = serve_url(clip.read_bytes(), "video/mp4", sections={"video": VIDEO_MODELS})
     result = await watch(server, source="https://example.test/clip.mp4", prompt="?", **args)
     assert result.is_error and fake_litellm.calls == []
-    assert set(Path(tempfile.gettempdir()).glob("mymcps-dl-*")) == before
+    assert downloads.exists() and downloaded(downloads) == []   # it was used, and emptied
 
 
 async def test_a_downloaded_copy_is_removed_when_the_video_is_unreadable(
-        serve_url, fake_litellm):
-    before = set(Path(tempfile.gettempdir()).glob("mymcps-dl-*"))
+        serve_url, fake_litellm, downloads):
     server = serve_url(b"<html></html>", "text/html", sections={"video": VIDEO_MODELS})
     result = await watch(server, source="https://example.test/page", prompt="?")
     assert result.is_error and "download" in text_of(result).lower()
     assert fake_litellm.calls == []
-    assert set(Path(tempfile.gettempdir()).glob("mymcps-dl-*")) == before
+    assert downloads.exists() and downloaded(downloads) == []   # it was used, and emptied
 
 
 async def test_a_downloaded_copy_is_removed_when_the_video_is_too_long(
-        serve_url, clip, fake_litellm, monkeypatch):
+        serve_url, clip, fake_litellm, monkeypatch, downloads):
     monkeypatch.setitem(limits.LIMITS, "gemini", limits.MediaLimits(max_seconds=4))
-    before = set(Path(tempfile.gettempdir()).glob("mymcps-dl-*"))
     server = serve_url(clip.read_bytes(), "video/mp4", sections={"video": VIDEO_MODELS})
     result = await watch(server, source="https://example.test/clip.mp4", prompt="?")
     assert result.is_error and "`extract_frames`" in text_of(result) and fake_litellm.calls == []
-    assert set(Path(tempfile.gettempdir()).glob("mymcps-dl-*")) == before
+    assert downloads.exists() and downloaded(downloads) == []   # it was used, and emptied
 
 
 async def test_list_models_says_which_models_read_video(make_ctx, ffmpeg):

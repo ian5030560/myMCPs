@@ -2,7 +2,6 @@
 
 import asyncio
 import re
-import tempfile
 from pathlib import Path
 
 import httpx
@@ -10,7 +9,7 @@ import pytest
 import respx
 from mcp import Client
 
-from conftest import AUDIO_MODELS, call, job_id, no_job, text_of, transcription_response
+from conftest import AUDIO_MODELS, call, downloaded, job_id, no_job, text_of, transcription_response
 from mymcps.audio.server import AudioServer
 
 pytestmark = pytest.mark.ffmpeg
@@ -99,36 +98,30 @@ async def test_a_different_request_is_a_new_job(server, fake_litellm, tone, chan
 
 
 @respx.mock
-async def test_a_repeated_download_is_deleted(server, fake_litellm, tone, tmp_path, monkeypatch):
-    downloads = tmp_path / "downloads"
-    downloads.mkdir()
-    monkeypatch.setattr(tempfile, "tempdir", str(downloads))
+async def test_a_repeated_download_is_deleted(server, fake_litellm, tone, downloads):
     respx.get("https://example.com/talk.wav").mock(
         return_value=httpx.Response(200, content=tone.read_bytes()))
     fake_litellm.gate = asyncio.Event()
     first = await call(server, "transcribe_audio", path="https://example.com/talk.wav")
     second = await call(server, "transcribe_audio", path="https://example.com/talk.wav")
     assert job_id(first) == job_id(second)
-    assert len(list(downloads.glob("mymcps-dl-*"))) == 1    # only the running job's download
+    assert len(downloaded(downloads)) == 1    # only the running job's download
     fake_litellm.gate.set()
     await server.ctx.jobs.settle()
     assert len(fake_litellm.calls) == 1
-    assert not list(downloads.glob("mymcps-dl-*"))
+    assert downloaded(downloads) == []
 
 
 @respx.mock
 async def test_no_temporary_files_remain_after_a_failed_job(
-        server, fake_litellm, tone, tmp_path, monkeypatch, workdir):
-    downloads = tmp_path / "downloads"
-    downloads.mkdir()
-    monkeypatch.setattr(tempfile, "tempdir", str(downloads))
+        server, fake_litellm, tone, downloads, workdir):
     respx.get("https://example.com/talk.wav").mock(
         return_value=httpx.Response(200, content=tone.read_bytes()))
     fake_litellm.raises = RuntimeError("the vendor is down")
     started = await call(server, "transcribe_audio", path="https://example.com/talk.wav")
     await server.ctx.jobs.settle()
     assert "failed" in text_of(await call(server, "check_audio_status", job_id=job_id(started)))
-    assert not list(downloads.glob("mymcps-dl-*")) and not list(workdir.glob("*"))
+    assert downloaded(downloads) == [] and not list(workdir.glob("*"))
 
 
 # ── errors come back from the call, with no job ──────────────────────────────────────────

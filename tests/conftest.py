@@ -154,7 +154,7 @@ VIDEO_MODELS = {"watch_model": "gemini/gemini-2.5-flash"}
 
 
 @pytest.fixture
-def make_ctx(tmp_path, fake_litellm):
+def make_ctx(tmp_path, fake_litellm, downloads):
     """Build an AppContext wired to the fake LiteLLM.
 
     ``make_ctx(server=..., sections=..., environ=..., **settings_overrides)``. By default it
@@ -172,7 +172,7 @@ def make_ctx(tmp_path, fake_litellm):
         ffmpeg = overrides.pop("ffmpeg", None)
         settings = Settings(output_dir=str(tmp_path / "out"), sections=sections, **overrides)
         llm = LLMClient(module=fake_litellm)
-        inputs = InputResolver(settings)
+        inputs = InputResolver(settings, download_dir=downloads)
         models = ModelRegistry(settings, llm, server, environ=environ or {})
         return AppContext(server, settings, llm, models, inputs,
                           OutputManager(settings, server.name), ffmpeg=ffmpeg)
@@ -253,3 +253,15 @@ def no_job(server):
     """True when the server has recorded no job."""
     folder = server.ctx.outputs.base_directory() / ".jobs"
     return not folder.exists() or not list(folder.glob("*.json"))
+
+
+# ── downloads ────────────────────────────────────────────────────────────────────────────
+@pytest.fixture
+def downloads(tmp_path):
+    """The folder a test context's URL downloads go to; a test checks it for leftovers."""
+    return tmp_path / "downloads"
+
+
+def downloaded(folder) -> list:
+    """Names of the downloads in ``folder`` (none when it was never made)."""
+    return sorted(p.name for p in folder.iterdir()) if folder.exists() else []

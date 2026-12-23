@@ -1,8 +1,7 @@
-import tempfile
-from pathlib import Path
-
 import pytest
 from mcp import Client
+
+from conftest import downloaded
 
 pytestmark = pytest.mark.ffmpeg
 
@@ -76,11 +75,10 @@ async def test_nothing_is_left_behind(bare_server, clip, tone, workdir):
     assert not workdir.exists() or list(workdir.iterdir()) == []
 
 
-async def test_a_downloaded_copy_is_removed(serve_url, clip):
-    before = set(Path(tempfile.gettempdir()).glob("mymcps-dl-*"))
+async def test_a_downloaded_copy_is_removed(serve_url, clip, downloads):
     server = serve_url(clip.read_bytes(), "video/mp4")
     await call(server, "video_info", source="https://example.test/clip.mp4")
-    assert set(Path(tempfile.gettempdir()).glob("mymcps-dl-*")) == before
+    assert downloads.exists() and downloaded(downloads) == []   # it was used, and emptied
 
 
 async def test_media_info_reports_codecs_and_frame_rate(ffmpeg, clip):

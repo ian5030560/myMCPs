@@ -80,7 +80,7 @@ def tone(run_ffmpeg, tmp_path):
 
 
 @pytest.fixture
-def serve_url(make_ctx, ffmpeg):
+def serve_url(make_ctx, ffmpeg, downloads):
     """``serve_url(content, content_type, sections=...)`` -> a video server whose downloads
     answer with ``content`` whatever the URL."""
     def build(content: bytes, content_type: str, sections=None):
@@ -90,6 +90,6 @@ def serve_url(make_ctx, ffmpeg):
         ctx = make_ctx(server=VideoServer.spec, sections={} if sections is None else sections,
                        ffmpeg=ffmpeg)
         ctx.inputs = InputResolver(ctx.settings, lambda **kw: httpx.AsyncClient(
-            transport=httpx.MockTransport(handler), **kw))
+            transport=httpx.MockTransport(handler), **kw), download_dir=downloads)
         return VideoServer(ctx)
     return build

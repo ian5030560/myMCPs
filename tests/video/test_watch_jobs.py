@@ -2,14 +2,13 @@
 
 import asyncio
 import re
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from mcp import Client
 
-from conftest import VIDEO_MODELS, call, completion_response, job_id, no_job, text_of
+from conftest import VIDEO_MODELS, call, completion_response, downloaded, job_id, no_job, text_of
 from mymcps.video import limits
 from mymcps.video.server import VideoServer
 
@@ -86,21 +85,20 @@ async def test_a_different_request_is_a_new_job(server, fake_litellm, clip, chan
 
 
 async def test_a_repeat_by_url_deletes_its_own_download(
-        serve_url, clip, fake_litellm, workdir, tmp_path):
+        serve_url, clip, fake_litellm, workdir, downloads):
     fake_litellm.gate = asyncio.Event()
     fake_litellm.response = completion_response("ok")
     server = serve_url(clip.read_bytes(), "video/mp4", sections={"video": VIDEO_MODELS})
-    before = set(Path(tempfile.gettempdir()).glob("mymcps-dl-*"))
     first = await call(server, "watch_video", source="https://example.com/a.mp4", prompt="?")
-    assert len(set(Path(tempfile.gettempdir()).glob("mymcps-dl-*")) - before) == 1
+    assert len(downloaded(downloads)) == 1
     second = await call(server, "watch_video", source="https://example.com/b.mp4", prompt="?")
     assert job_id(first) == job_id(second)
     # the repeat downloaded its own copy and deleted it; only the running job's copy remains
-    assert len(set(Path(tempfile.gettempdir()).glob("mymcps-dl-*")) - before) == 1
+    assert len(downloaded(downloads)) == 1
     fake_litellm.gate.set()
     await server.ctx.jobs.settle()
     assert len(fake_litellm.calls) == 1
-    assert set(Path(tempfile.gettempdir()).glob("mymcps-dl-*")) == before
+    assert downloaded(downloads) == []
     assert not list(workdir.glob("*"))
 
 
