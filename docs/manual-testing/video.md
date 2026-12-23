@@ -128,3 +128,24 @@ ffmpeg -y -f lavfi -i "color=c=black:s=64x48:r=1" -f lavfi -i anullsrc=r=8000:cl
 | #31 | 同一個請求不重複計費 | 第一個工作還在執行時，用完全相同的參數再呼叫一次 `watch_video`（`start` 一次寫 `1:00`、一次寫 `60` 也算相同）；再用不同的 `prompt` 呼叫兩次 | 相同的請求（在 `duplicate_window_minutes` 的時間內，預設 10 分鐘）回傳同一個工作編號，並說明沒有送出新請求；供應商的用量只有一次請求；若影片是用網址給的，系統暫存資料夾裡沒有多出來的 `mymcps-dl-*`。不同的 `prompt` 得到兩個不同的工作編號 | `GEMINI_API_KEY`、會計費 |
 | #32 | 執行中重啟 server | 用 `noisy.mp4` 呼叫 `watch_video`（上傳與等待要花一段時間），拿到編號後立刻停掉 server 再重新啟動，用同一個編號查 `check_video_status` | 回覆 `interrupted`，說明 server 在工作結束前停了，並指出輸出資料夾；重啟前已完成的工作編號仍能取得全文 | `GEMINI_API_KEY`、會計費 |
 | #33 | Claude Code 等超過 60 秒的長影片 | 在 Claude Code（stdio）要求 `long3h.mp4`、`end=10100` 的問題（#28 的情境）；先記下 #28 的耗時，不到 60 秒就換更長、需要重新編碼的影片並記錄 | Claude 立刻拿到工作編號，用 `check_video_status` 查詢直到拿到完整答案；沒有因為超過約 60 秒而中斷，也沒有重送請求。記下總耗時與查詢次數，以及剪切與重新編碼實際花了多久 | 需要 Claude Code、`GEMINI_API_KEY`、會計費 |
+
+### MCP Bundle（Claude Desktop）
+
+這一節檢查用 `python bundle/build.py video --pack` 打包出的 `.mcpb`，必須在真的 Claude Desktop 上做。每次測試要寫明 Desktop 版本與安裝方式（Microsoft Store 版或一般版）。測試素材見上面的「測試素材」一節。
+
+| ID | 檢查 | 步驟／輸入 | 預期 | 需求 |
+|---|---|---|---|---|
+| #34 | 安裝 | 在 Claude Desktop 開啟 `.mcpb`（或「設定 → 擴充功能」安裝） | 安裝成功，沒有錯誤；表單只有一個欄位：設定檔；沒有任何金鑰欄位 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #35 | 安裝耗時 | 用碼表，從按下安裝到畫面顯示完成 | 記下秒數；與 #36 分開記錄；video 與 audio 一樣帶 ffmpeg（`imageio-ffmpeg` 的輪子），另外多 pillow，記下是否明顯變慢 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #36 | 第一次啟動耗時 | 安裝後第一次啟動：用碼表量從啟動到 `list_models` 等工具出現；冷的狀態要先刪掉擴充功能資料夾裡的快取 | 記下秒數；超過 60 秒時記下用戶端是否取消啟動、重啟一次後能否恢復；與 #35 分開記錄 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #37 | 實際執行的 uv 指令 | 安裝後看工作管理員或程序命令列，以及擴充功能資料夾 | 指令含 `run --frozen --python 3.10 --extra video --directory <擴充功能資料夾>` 與 `python -m mymcps.video.server`；記下 Desktop 用的 uv 版本 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #38 | 已安裝的 `litellm`、`imageio-ffmpeg` 與 `pillow` | 在擴充功能資料夾的環境裡查三個套件的版本 | `litellm` 等於 `requirements.txt` 固定的版本（ADR 0003）；`imageio-ffmpeg` 與 `pillow` 已安裝，版本也與 `requirements.txt` 相同 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #39 | 金鑰寫在設定檔 | 在 `config.toml` 的 `[providers.gemini]` 直接寫 `api_key = "..."`（不用環境變數）；再改成 `api_key = "${GEMINI_API_KEY}"`，各啟動一次 | 直接寫時 `list_models` 顯示金鑰已設定，且 `watch_video` 的工作能完成（`check_video_status` 回傳答案）；改成 `${GEMINI_API_KEY}` 時，若 Desktop 沒把系統環境變數傳給擴充功能，`list_models` 顯示金鑰缺少（記下實際結果，README 依此寫）；輸出不含金鑰 | 需要 Claude Desktop 與建置出的 `.mcpb`、設定檔裡的 Gemini 金鑰 |
+| #40 | 設定檔欄位 | 留空，再改選一個設定檔，各啟動一次 | 留空時讀 `~/.mymcps/config.toml`；選了檔案時讀該檔 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #41 | `list_models` | 在對話中要求列出模型 | 列出 `config.toml` 設定的 `watch` 用途與模型，輸出不含金鑰 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #42 | 本機聊天分頁詢問影片 | 用 `clip.mp4` 在本機聊天分頁要求列出出現的顏色 | Claude 取得工作編號，用 `check_video_status` 查到答案，依序是紅、綠、藍、黃、白、黑；沒有重送請求 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
+| #43 | `extract_frames` 的圖片在 Desktop 顯示 | 用 `clip.mp4` 在本機聊天分頁要求抽出 `times=[2, 7, 12, 17]` 的影格 | 圖片以圖片顯示，不是一長串 base64 文字；畫面依序是紅、綠、藍、黃；之後再問一個問題，對話仍正常。在沒有系統 ffmpeg 的機器上，這同時證明 ffmpeg 來自輪子，不需要另外裝（機器上有的話，請在步驟裡註明並視為未證明） | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #44 | `grid` 可用 | 同上，改用 `count=32`、`grid=true` | 附上 2 張格狀圖，每格左上角有可讀的時間。這證明 bundle 帶有 pillow | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #45 | 長影片的等待上限 | 用 `long3h.mp4`、`end=10100` 在本機聊天分頁提問（#28 的情境） | Claude 立刻取得工作編號，之後用 `check_video_status` 查詢直到拿到完整答案；記下總耗時、查了幾次、Claude 有沒有重送請求、供應商端是否只計費一次 | 需要 Claude Desktop 與建置出的 `.mcpb`、`GEMINI_API_KEY`、會計費 |
+| #46 | 沒有網路時安裝 | 斷網安裝（先清掉快取），再恢復網路重試 | 錯誤訊息看得懂，不是靜默失敗；恢復網路後可以重試成功 | 需要 Claude Desktop 與建置出的 `.mcpb` |
+| #47 | 升級覆蓋安裝 | 安裝新版 `.mcpb` 蓋過舊版 | 設定檔欄位的值保留，不需要重選；設定檔裡的金鑰不受影響 | 需要 Claude Desktop 與建置出的 `.mcpb` |

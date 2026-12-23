@@ -1,0 +1,41 @@
+{
+  "manifest_version": "0.4",
+  "name": "mymcps-video",
+  "display_name": "mymcps video",
+  "description": "Ask questions about videos and look at their frames with Gemini. Models are chosen in ~/.mymcps/config.toml.",
+  "author": { "name": "ian5030560" },
+  "repository": { "type": "git", "url": "https://github.com/ian5030560/myMCPs" },
+  "license": "MIT",
+  "server": {
+    "type": "uv",
+    "entry_point": "src/mymcps/video/server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--frozen",
+        "--python", "3.10",
+        "--extra", "video",
+        "--directory", "${__dirname}",
+        "python", "-m", "mymcps.video.server"
+      ],
+      "env": {
+        "UV_CACHE_DIR": "${__dirname}/.uv-cache",
+        "MYMCPS_CONFIG": "${user_config.config_file}"
+      }
+    }
+  },
+  "user_config": {
+    "config_file": {
+      "type": "file",
+      "title": "Configuration file",
+      "description": "Optional. Leave empty to read ~/.mymcps/config.toml. Your models and API keys go in that file; keys set as environment variables do not reach this extension.",
+      "required": false,
+      "default": ""
+    }
+  },
+  "compatibility": {
+    "platforms": ["win32", "darwin"],
+    "runtimes": { "python": ">=3.10" }
+  }
+}

@@ -110,8 +110,8 @@ def test_stage_replaces_an_existing_folder(server, tmp_path):
 
 
 def test_unknown_server_is_refused(tmp_path):
-    with pytest.raises(build.BuildError, match="video"):
-        build.stage("video", tmp_path / "stage")
+    with pytest.raises(build.BuildError, match="no-such-server"):
+        build.stage("no-such-server", tmp_path / "stage")
 
 
 @pytest.mark.parametrize("target", [ROOT, ROOT.parent, ROOT / "src", ROOT / "src" / "mymcps"])

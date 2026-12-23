@@ -33,3 +33,9 @@ Start it with `mymcps-video` (stdio), or `mymcps-video --http --port 8702`. Choo
   images are re-sent on every turn of the conversation.
 - With `timestamps`, `watch_video` cites moments as `[hh:mm:ss]`, counted from the start of the
   original file (the same goes for `listen_audio` in [mymcps-audio](../audio/README.md)).
+
+## MCP Bundle
+
+This server also comes as a bundle (ffmpeg and Pillow included, so `extract_frames` and `grid` work
+without installing anything): see [MCP Bundles](../../../README.md#mcp-bundles) in the README for the
+latest release.

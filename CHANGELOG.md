@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- MCP Bundle for the `video` server (`watch_video`, `check_video_status`, `extract_frames`,
+  `video_info`). ffmpeg and Pillow come with the bundle; nothing else to install.
 - `check_video_status(job_id)` reports on a `watch_video` job: still running, failed and why, or
   completed with the full answer and the path of the `.txt` file it was saved to.
 - `duplicate_window_minutes` in `[video]`: how long the same request counts as the same job

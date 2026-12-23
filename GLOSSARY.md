@@ -51,7 +51,7 @@ _Avoid_: Path variable, placeholder, macro
 ### Distribution
 
 **Bundle**:
-One server packed as a single `.mcpb` file (an MCP Bundle) that a client installs as a unit; today the `image` and `audio` servers have one. It carries the server's source, a manifest, and a lock file, and its dependencies are installed on the user's machine when the client installs it. Built by `bundle/build.py`; it pins versions like `requirements.txt` except for the exceptions recorded in an ADR.
+One server packed as a single `.mcpb` file (an MCP Bundle) that a client installs as a unit; today the `image`, `audio` and `video` servers have one. It carries the server's source, a manifest, and a lock file, and its dependencies are installed on the user's machine when the client installs it. Built by `bundle/build.py`; it pins versions like `requirements.txt` except for the exceptions recorded in an ADR.
 _Avoid_: Extension (one client's word for an installed bundle), package (the Python package `mymcps`), installer
 
 ### Image editing
