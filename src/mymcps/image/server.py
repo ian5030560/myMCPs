@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 
 from mymcps.core import previews
-from mymcps.core.abilities import PRODUCES_IMAGES
+from mymcps.core.abilities import IMAGE_OUTPUT, Need
 from mymcps.core.jobs import JobManager, Plan, StatusWording, started_message
 from mymcps.core.server import BaseMediaServer
 from mymcps.core.spec import Purpose, SectionField, ServerSpec
@@ -15,6 +15,8 @@ from .stability import OPERATIONS, StabilityEditor
 
 # Module level: MCPServer resolves the (string) annotations against this module's globals.
 Operation = Literal[tuple(OPERATIONS)]  # type: ignore[valid-type]
+
+PRODUCES_IMAGES = Need("a model that produces images", lambda a: IMAGE_OUTPUT in a)
 
 _STATUS = StatusWording(noun="image", plural="images", interval=20)
 

@@ -1,12 +1,15 @@
 from __future__ import annotations
 
-from mymcps.core.abilities import HEARS_AUDIO, TRANSCRIBES
+from mymcps.core.abilities import AUDIO_INPUT, CHAT, TRANSCRIPTION, Need
 from mymcps.core.jobs import StatusWording, saved_text, started_message
 from mymcps.core.server import BaseMediaServer
 from mymcps.core.spec import Purpose, SectionField, ServerSpec
 
 from .listener import Listener
 from .transcriber import Transcriber
+
+HEARS_AUDIO = Need("a chat model that accepts audio", lambda a: CHAT in a and AUDIO_INPUT in a)
+TRANSCRIBES = Need("a model that transcribes speech", lambda a: TRANSCRIPTION in a)
 
 _STATUS = StatusWording(noun="transcript or answer", plural="transcripts and answers (.txt)",
                         interval=30)

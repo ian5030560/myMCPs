@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from mymcps.core.abilities import WATCHES_VIDEO
+from mymcps.core.abilities import CHAT, VIDEO_INPUT, Need
 from mymcps.core.jobs import StatusWording, saved_text, started_message
 from mymcps.core.server import BaseMediaServer
 from mymcps.core.spec import Purpose, SectionField, ServerSpec
@@ -10,6 +10,8 @@ from mymcps.core.spec import Purpose, SectionField, ServerSpec
 from .frames import DEFAULT_MAX_SIDE, FrameExtractor
 from .info import VideoInfo
 from .watcher import Watcher
+
+WATCHES_VIDEO = Need("a chat model that reads video", lambda a: CHAT in a and VIDEO_INPUT in a)
 
 _STATUS = StatusWording(noun="answer", plural="answers (.txt)", interval=30)
 

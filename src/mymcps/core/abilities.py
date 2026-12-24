@@ -57,10 +57,3 @@ class Need:
 
     description: str
     met: Callable[[frozenset[str]], bool]
-
-
-# The needs the servers declare for their purposes.
-PRODUCES_IMAGES = Need("a model that produces images", lambda a: IMAGE_OUTPUT in a)
-WATCHES_VIDEO = Need("a chat model that reads video", lambda a: CHAT in a and VIDEO_INPUT in a)
-HEARS_AUDIO = Need("a chat model that accepts audio", lambda a: CHAT in a and AUDIO_INPUT in a)
-TRANSCRIBES = Need("a model that transcribes speech", lambda a: TRANSCRIPTION in a)

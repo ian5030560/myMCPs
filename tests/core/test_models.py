@@ -1,10 +1,12 @@
 import pytest
 
-from mymcps.core.abilities import HEARS_AUDIO, PRODUCES_IMAGES, TRANSCRIBES, WATCHES_VIDEO
+from mymcps.audio.server import HEARS_AUDIO, TRANSCRIBES
 from mymcps.core.config import ModelSpec, ProviderSpec, Settings
 from mymcps.core.errors import PurposeNotConfiguredError
 from mymcps.core.models import ModelRegistry
 from mymcps.core.spec import Purpose, ServerSpec
+from mymcps.image.server import PRODUCES_IMAGES
+from mymcps.video.server import WATCHES_VIDEO
 
 SERVER = ServerSpec("demo", purposes=(
     Purpose("main", "the main job"),
