@@ -11,7 +11,8 @@ from PIL import Image
 from mymcps.core.errors import ProviderError
 from mymcps.core.inputs import InputResolver
 from mymcps.core.outputs import OutputManager
-from mymcps.core.responses import GeneratedImage
+
+from .calls import GeneratedImage
 
 _EXT = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp", "GIF": "gif"}
 

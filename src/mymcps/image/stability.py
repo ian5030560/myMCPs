@@ -13,6 +13,7 @@ from pathlib import Path
 from mymcps.core.context import AppContext
 from mymcps.core.errors import MediaToolError
 
+from .calls import edit_images
 from .masks import Mask, image_size
 from .results import ImageResultReader
 
@@ -103,7 +104,7 @@ class StabilityEditor:
             else:
                 kwargs[name] = value
 
-        response = await self._ctx.llm.edit_image(
-            self._ctx.models.resolve_model(op.model), original,
+        response = await edit_images(
+            self._ctx.llm, self._ctx.models.resolve_model(op.model), original,
             prompt if "prompt" in op.accepted and prompt else "", **kwargs)
         return await self._reader.save(response, f"stab-{operation}", output_dir)

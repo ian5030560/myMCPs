@@ -6,9 +6,9 @@ import pytest
 import respx
 from PIL import Image
 
-from conftest import png_bytes
+from conftest import image_response, png_bytes
 from mymcps.core.errors import ProviderError
-from mymcps.core.responses import GeneratedImage
+from mymcps.image.calls import GeneratedImage, images_from
 from mymcps.image.results import ImageResultReader
 
 
@@ -51,3 +51,9 @@ async def test_save_writes_files(reader, ctx):
     paths = await reader.save(_images(png_bytes(), png_bytes()), "img")
     assert len(paths) == 2 and all(p.exists() and p.suffix == ".png" for p in paths)
     assert paths[0].parent == ctx.outputs.directory()
+
+
+def test_images_come_back_as_values_from_objects_or_dicts():
+    assert images_from(image_response(b"x", "https://img.test/a.png")) == [
+        GeneratedImage(b64="eA==", url=None), GeneratedImage(b64=None, url="https://img.test/a.png")]
+    assert images_from({"data": [{"b64_json": "eA=="}]}) == [GeneratedImage(b64="eA==")]

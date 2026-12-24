@@ -7,6 +7,7 @@ from pathlib import Path
 from mymcps.core.context import AppContext
 from mymcps.core.jobs import Plan, fingerprint
 
+from .calls import generate_images
 from .results import ImageResultReader
 
 
@@ -44,6 +45,6 @@ class ImageGenerator:
             kw = dict(params)
             if per_call > 1:
                 kw["n"] = per_call
-            response = await self._ctx.llm.generate_image(resolved, prompt, **kw)
+            response = await generate_images(self._ctx.llm, resolved, prompt, **kw)
             images.extend(await self._reader.read(response))
         return self._reader.save_bytes(images, "img", output_dir)

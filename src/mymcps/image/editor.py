@@ -9,6 +9,7 @@ from mymcps.core.context import AppContext
 from mymcps.core.errors import UnsupportedCapabilityError
 from mymcps.core.jobs import Plan, fingerprint
 
+from .calls import edit_images
 from .masks import Mask, image_size
 from .results import ImageResultReader
 
@@ -82,20 +83,20 @@ class ImageEditor:
         kw = self._common(n, size)
         if mask is not None:
             kw["mask"] = mask.to_openai_png()
-        response = await self._ctx.llm.edit_image(resolved, [original, *refs], prompt, **kw)
+        response = await edit_images(self._ctx.llm, resolved, [original, *refs], prompt, **kw)
         return await self._reader.read(response)
 
     async def _gemini(self, resolved, original, prompt, mask, refs, n, size) -> list[bytes]:
         """Gemini has no mask parameter: show it the mask, then paste the result back locally."""
         kw = self._common(n, size)
         if mask is None:
-            response = await self._ctx.llm.edit_image(resolved, [original, *refs], prompt, **kw)
+            response = await edit_images(self._ctx.llm, resolved, [original, *refs], prompt, **kw)
             return await self._reader.read(response)
         kw.pop("n", None)
         results: list[bytes] = []
         for _ in range(n):
-            response = await self._ctx.llm.edit_image(
-                resolved, [original, mask.to_visible_png(), *refs],
+            response = await edit_images(
+                self._ctx.llm, resolved, [original, mask.to_visible_png(), *refs],
                 _GEMINI_MASK_NOTE + prompt, **kw)
             results.extend(mask.composite(original, data)
                            for data in await self._reader.read(response))
@@ -106,7 +107,7 @@ class ImageEditor:
         kw = {"mask": mask.to_stability_png(), "drop_params": True}
         results: list[bytes] = []
         for _ in range(n):
-            response = await self._ctx.llm.edit_image(inpaint, original, prompt, **kw)
+            response = await edit_images(self._ctx.llm, inpaint, original, prompt, **kw)
             results.extend(await self._reader.read(response))
         return results
 

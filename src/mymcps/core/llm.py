@@ -13,8 +13,8 @@ import logging
 import os
 import re
 import sys
-from collections.abc import Iterator
-from typing import TYPE_CHECKING, Any
+from collections.abc import Awaitable, Callable, Iterator
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from .abilities import TableEntry
 from .errors import (
@@ -25,22 +25,15 @@ from .errors import (
     ProviderError,
     RateLimitError,
 )
-from .responses import (
-    FileState,
-    GeneratedImage,
-    Transcription,
-    completion_text,
-    file_id_from,
-    file_state_from,
-    images_from,
-    transcription_from,
-)
+from .responses import FileState, completion_text, file_id_from, file_state_from
 from .vendors import STANDARD_KEY_VARS
 
 if TYPE_CHECKING:
     from .models import ResolvedModel
 
 log = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 # LiteLLM reports a missing key as APIConnectionError("GEMINI_API_KEY is not set"), not as an
 # authentication error, so it is recognised by its message.
@@ -65,6 +58,23 @@ _MODEL_CALL = {"timeout": 600, "max_retries": 0}
 
 def _model_call(model: ResolvedModel, kw: dict[str, Any]) -> dict[str, Any]:
     return {**_MODEL_CALL, **model.call_kwargs(), **kw}
+
+
+class BoundLiteLLM:
+    """LiteLLM as a callback of :meth:`LLMClient.call` sees it: every function called through it
+    already carries the model, the call defaults and the provider settings."""
+
+    def __init__(self, module: Any, model: ResolvedModel):
+        self._module = module
+        self._model = model
+
+    def __getattr__(self, name: str) -> Callable[..., Any]:
+        function = getattr(self._module, name)
+
+        def call(**kw: Any) -> Any:
+            return function(model=self._model.model, **_model_call(self._model, kw))
+
+        return call
 
 
 class LLMClient:
@@ -133,6 +143,16 @@ class LLMClient:
                           audio_input=bool(entry.get("supports_audio_input")))
 
     # ── calls ────────────────────────────────────────────────────────────
+    async def call(self, model: ResolvedModel,
+                   request: Callable[[BoundLiteLLM], Awaitable[T]]) -> T:
+        """Run a server's own model call (ADR 0011) and return what ``request`` returns.
+
+        ``request`` should only call LiteLLM: every exception it raises that is not already a
+        model error is reported as the provider's. Read the answer after this returns.
+        """
+        with self._guard(model):
+            return await request(BoundLiteLLM(self._module, model))
+
     async def complete(self, model: ResolvedModel, messages: list[dict], **kw: Any) -> str:
         """The answer text (stripped; empty when the model said nothing)."""
         with self._guard(model):
@@ -144,26 +164,6 @@ class LLMClient:
         if model.vendor == "gemini":
             text = _GEMINI_THOUGHT.sub("", text, count=1)
         return text
-
-    async def generate_image(self, model: ResolvedModel, prompt: str,
-                             **kw: Any) -> list[GeneratedImage]:
-        with self._guard(model):
-            response = await self._module.aimage_generation(
-                model=model.model, prompt=prompt, **_model_call(model, kw))
-        return images_from(response)
-
-    async def edit_image(self, model: ResolvedModel, image: Any, prompt: str,
-                         **kw: Any) -> list[GeneratedImage]:
-        with self._guard(model):
-            response = await self._module.aimage_edit(
-                model=model.model, image=image, prompt=prompt, **_model_call(model, kw))
-        return images_from(response)
-
-    async def transcribe(self, model: ResolvedModel, file: Any, **kw: Any) -> Transcription:
-        with self._guard(model):
-            response = await self._module.atranscription(
-                model=model.model, file=file, **_model_call(model, kw))
-        return transcription_from(response)
 
     async def upload_file(self, model: ResolvedModel, file: Any, purpose: str = "user_data",
                           **kw: Any) -> str:

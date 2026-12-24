@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from mymcps.core.responses import Segment, Word
 from mymcps.core.timing import format_time
+
+from .transcription import Segment, Word
 
 # Some models time every word instead of every sentence. Words are grouped into lines of
 # about a sentence each, by the only two things that never depend on the language or on

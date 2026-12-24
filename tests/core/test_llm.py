@@ -1,14 +1,17 @@
+import re
 import subprocess
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from conftest import completion_response, image_response, transcription_response
+import mymcps
+from conftest import completion_response
 from mymcps.core.config import ModelSpec, ProviderSpec, Settings
 from mymcps.core.errors import AuthError, ContextTooLongError, ProviderError, RateLimitError
 from mymcps.core.models import ModelRegistry
-from mymcps.core.responses import FileState, GeneratedImage, Segment, Transcription, Word
+from mymcps.core.responses import FileState, get_field
 from mymcps.core.spec import Purpose, ServerSpec
 
 DEMO = ServerSpec("demo", purposes=(Purpose("main", "a demo job"),))
@@ -21,11 +24,24 @@ def resolved(llm, model="openai/gpt-image-1", provider=None, **spec):
     return ModelRegistry(settings, llm, DEMO).resolve_model("m")
 
 
+# A server's own calls, as it would write them.
+def generate(llm, m, prompt, **kw):
+    return llm.call(m, lambda lib: lib.aimage_generation(prompt=prompt, **kw))
+
+
+def edit(llm, m, image, prompt):
+    return llm.call(m, lambda lib: lib.aimage_edit(image=image, prompt=prompt))
+
+
+def transcribe(llm, m, file):
+    return llm.call(m, lambda lib: lib.atranscription(file=file))
+
+
 async def test_call_kwargs_are_forwarded(llm, fake_litellm):
     m = resolved(llm, provider=ProviderSpec(api_base="http://x"), extra={"timeout": 3})
-    out = await llm.generate_image(m, "a cat", n=2)
+    out = await generate(llm, m, "a cat", n=2)
     name, kw = fake_litellm.calls[0]
-    assert out == [] and name == "aimage_generation"
+    assert out == {"ok": "aimage_generation"} and name == "aimage_generation"
     assert kw == {"model": "openai/gpt-image-1", "prompt": "a cat", "api_base": "http://x",
                   "timeout": 3, "max_retries": 0, "n": 2}
 
@@ -35,10 +51,10 @@ async def test_model_calls_have_an_explicit_timeout_and_never_retry_by_themselve
     """A hidden retry is a second bill; a job is allowed to be slow, not to be unbounded."""
     m = resolved(llm)
     fake_litellm.queue = [{}, {}, completion_response("hello"), {}]
-    await llm.generate_image(m, "a cat")
-    await llm.edit_image(m, b"img", "edit")
+    await generate(llm, m, "a cat")
+    await edit(llm, m, b"img", "edit")
     await llm.complete(m, [{"role": "user", "content": "hi"}])
-    await llm.transcribe(m, b"aud")
+    await transcribe(llm, m, b"aud")
     assert len(fake_litellm.calls) == 4
     for _, kw in fake_litellm.calls:
         assert kw["timeout"] == 600 and kw["max_retries"] == 0
@@ -48,7 +64,7 @@ async def test_a_models_own_timeout_wins_for_questions_and_transcriptions(llm, f
     m = resolved(llm, extra={"timeout": 3})
     fake_litellm.queue = [completion_response("hello"), {}]
     await llm.complete(m, [{"role": "user", "content": "hi"}])
-    await llm.transcribe(m, b"aud")
+    await transcribe(llm, m, b"aud")
     for _, kw in fake_litellm.calls:
         assert kw["timeout"] == 3 and kw["max_retries"] == 0
 
@@ -57,8 +73,8 @@ async def test_other_calls(llm, fake_litellm):
     m = resolved(llm, "gemini/gemini-2.5-flash")
     fake_litellm.queue = [completion_response("hello"), {}, {}, {"id": "files/abc"}]
     await llm.complete(m, [{"role": "user", "content": "hi"}])
-    await llm.edit_image(m, b"img", "edit")
-    await llm.transcribe(m, b"aud")
+    await edit(llm, m, b"img", "edit")
+    await transcribe(llm, m, b"aud")
     await llm.upload_file(m, b"file")
     await llm.delete_file(m, "files/abc")
     assert [c[0] for c in fake_litellm.calls] == [
@@ -194,6 +210,17 @@ def test_real_litellm_import_is_silent_on_stdout():
     assert r.stdout == ""
 
 
+def test_every_litellm_function_the_servers_call_exists():
+    """A misspelt name would only fail when the tool is used."""
+    source = Path(mymcps.__file__).parent
+    names = {name for path in source.glob("*/*.py")
+             for name in re.findall(r"\blib\.(\w+)\(", path.read_text(encoding="utf-8"))}
+    assert names == {"aimage_generation", "aimage_edit", "atranscription"}
+    code = (f"import sys, litellm; sys.exit(any(not callable(getattr(litellm, n, None)) "
+            f"for n in {sorted(names)!r}))")
+    assert subprocess.run([sys.executable, "-c", code]).returncode == 0
+
+
 class APIConnectionError(Exception):
     pass
 
@@ -206,7 +233,7 @@ async def test_a_missing_key_reported_as_a_connection_error_becomes_an_auth_erro
         llm, fake_litellm):
     fake_litellm.raises = APIConnectionError(TRACEBACK)
     with pytest.raises(AuthError) as err:
-        await llm.generate_image(resolved(llm, "gemini/gemini-3.1-flash-image"), "a cat")
+        await generate(llm, resolved(llm, "gemini/gemini-3.1-flash-image"), "a cat")
     assert "Traceback" not in str(err.value) and "x.py" not in str(err.value)
 
 
@@ -276,25 +303,10 @@ async def test_complete_without_a_choice_is_a_provider_error(llm, fake_litellm):
             await llm.complete(m, [])
 
 
-async def test_images_come_back_as_values(llm, fake_litellm):
-    m = resolved(llm)
-    fake_litellm.response = image_response(b"x", "https://img.test/a.png")
-    assert await llm.generate_image(m, "p") == [
-        GeneratedImage(b64="eA==", url=None), GeneratedImage(b64=None, url="https://img.test/a.png")]
-    fake_litellm.response = {"data": [{"b64_json": "eA=="}]}
-    assert await llm.edit_image(m, b"i", "p") == [GeneratedImage(b64="eA==")]
-
-
-async def test_a_transcription_comes_back_as_a_value(llm, fake_litellm):
-    m = resolved(llm, "gemini/gemini-2.5-flash")
-    fake_litellm.response = transcription_response(
-        " hello ", segments=[{"start": 1, "text": " a "}, {"start": None, "text": "x"}],
-        words=[{"start": 0.5, "end": 1.0, "word": "hi"}, {"start": 2, "text": "yo"},
-               {"start": 3, "word": " "}])
-    assert await llm.transcribe(m, b"a") == Transcription(
-        "hello", [Segment(1.0, "a")], [Word(0.5, 1.0, "hi"), Word(2.0, None, "yo")])
-    fake_litellm.response = {"text": "plain"}
-    assert await llm.transcribe(m, b"a") == Transcription("plain", [], [])
+def test_get_field_reads_objects_and_dicts():
+    for answer in (SimpleNamespace(data=[1]), {"data": [1]}):
+        assert get_field(answer, "data") == [1]
+        assert get_field(answer, "missing") is None
 
 
 async def test_upload_returns_the_file_id_or_fails(llm, fake_litellm):

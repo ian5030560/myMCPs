@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Model calls are a core template; servers pass a callback

@@ -23,7 +23,6 @@ from mymcps.core.errors import (
 from mymcps.core.jobs import Plan, fingerprint
 from mymcps.core.models import ResolvedModel
 from mymcps.core.questions import PreparedMedia
-from mymcps.core.responses import Segment, Transcription
 from mymcps.core.timing import format_time
 
 from . import ffmpeg_ops
@@ -31,6 +30,7 @@ from .limits import limits_for
 from .planner import plan_chunks
 from .prepare import BYTES_PER_SECOND, Recording, compressed, open_recording
 from .timestamps import group_words, mark_segments
+from .transcription import Segment, Transcription, transcribe
 
 # A chunk is planned to fill this much of what one request carries, leaving room for headers.
 SIZE_MARGIN = 0.95
@@ -180,7 +180,7 @@ class Transcriber:
         for attempt in range(RATE_LIMIT_RETRIES + 1):
             try:
                 with chunk.path.open("rb") as handle:
-                    return await self._ctx.llm.transcribe(resolved, handle, **kw)
+                    return await transcribe(self._ctx.llm, resolved, handle, **kw)
             except RateLimitError as exc:
                 if exc.permanent or attempt == RATE_LIMIT_RETRIES:
                     raise           # a daily quota or an empty account is not waited out
