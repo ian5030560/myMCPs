@@ -53,16 +53,9 @@ PROJECT_MODEL_FIELDS = frozenset({"model", "provider"})
 # Names from the earlier layout. They are not accepted any more; an error that meets one says what
 # replaced it, so nothing fails mysteriously.
 LEGACY_NOTE = "Names from the earlier layout are no longer accepted."
-LEGACY_SECTIONS = {
-    "image_gen": "image", "video_watch": "video", "audio_listen": "audio",
-}
 _MOVED = "moved to a provider: define [providers.<name>] and link it with provider = <name>"
 LEGACY_FIELDS = {
     "default_model": "set one model per job instead: `<job>_model` in the server's section",
-    "image_model": "use `gen_model` / `edit_model` in `[image]`",
-    "video_model": "use `watch_model` in `[video]`",
-    "audio_model": "use `listen_model` in `[audio]`",
-    "transcription_model": "use `transcribe_model` in `[audio]`",
     "allowed_dirs": "removed: the servers no longer restrict which files a tool may read",
     "api_key_env": "removed: write api_key = \"${VAR}\" in the provider",
     "capabilities": "removed: what a model can do is derived from LiteLLM's table",
@@ -522,7 +515,4 @@ class SettingsLoader:
         options = sorted(self._known)
         near = difflib.get_close_matches(name, options, n=1, cutoff=SUGGESTION_CUTOFF)
         head = f"unknown section; did you mean [{near[0]}]?" if near else "unknown section."
-        if name in LEGACY_SECTIONS:
-            head = (f"unknown section; the server was renamed, use [{LEGACY_SECTIONS[name]}]. "
-                    f"{LEGACY_NOTE}")
         return f"{path}: [{name}]: {head} Sections are named after servers: {', '.join(options)}."

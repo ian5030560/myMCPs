@@ -667,29 +667,16 @@ def test_the_capabilities_field_is_gone(problems):
 # ── names from the earlier layout fail loudly and point to the README ─────
 
 
-@pytest.mark.parametrize("old,new", [
-    ("image_gen", "[image]"), ("video_watch", "[video]"), ("audio_listen", "[audio]"),
-])
-def test_an_old_server_name_says_what_replaced_it(problems, old, new):
-    [problem] = problems(f"[{old}]\ndefault_model = 'x'\n")
-    assert f"[{old}]" in problem and new in problem and "earlier layout" in problem
-
-
 @pytest.mark.parametrize("text,field,hint", [
     ("allowed_dirs = ['x']", "allowed_dirs", "no longer restrict"),
     ("[image]\ndefault_model = 'x'", "default_model", "gen_model"),
-    ("[image]\nimage_model = 'x'", "image_model", "gen_model"),
-    ("[audio]\ntranscription_model = 'x'", "transcription_model", "transcribe_model"),
     ("[providers.p]\nvendor='openai'\napi_key_env = 'X'", "api_key_env", "${VAR}"),
     ("[models.m]\nmodel='openai/x'\ncapabilities = []", "capabilities", "derived"),
     ("[models.m]\nmodel='openai/x'\napi_base = 'http://x'", "api_base", "[providers."),
     ("[models.m]\nmodel='openai/x'\napi_key = 'k'", "api_key", "[providers."),
 ])
 def test_an_old_setting_says_what_replaced_it(problems, text, field, hint):
-    server = VIDEO if text.startswith("[audio]") else IMAGE
-    known = KNOWN | {"audio"}
-    [problem] = problems(text, server=ServerSpec("audio", purposes=(
-        Purpose("transcribe", "t"),)) if text.startswith("[audio]") else server, known=known)
+    [problem] = problems(text, server=IMAGE)
     assert field in problem and hint in problem and "earlier layout" in problem
 
 

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The error for a config file that still uses the old server sections (`[image_gen]`,
+  `[video_watch]`, `[audio_listen]`) or the old model fields (`image_model`, `video_model`,
+  `audio_model`, `transcription_model`) no longer names what replaced them. Such a file still
+  fails to load, with "unknown section" or "unknown field" and the valid names. Rename the
+  sections to `[image]`, `[video]` and `[audio]`, and set `gen_model` / `edit_model`,
+  `watch_model`, `listen_model` or `transcribe_model` instead.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added
