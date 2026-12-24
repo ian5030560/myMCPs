@@ -317,3 +317,14 @@ async def test_settle_returns_when_the_job_has_already_finished(make_ctx):
     ctx.jobs.start("generate_image", Plan("same", quick))
     await asyncio.sleep(0)                        # the job runs to its end here
     await asyncio.wait_for(ctx.jobs.settle(), timeout=5)
+
+
+async def test_edit_image_start_message_names_edit_image(make_ctx, slow_model, tmp_path):
+    source = tmp_path / "in.png"
+    source.write_bytes(png_bytes())
+    async with Client(ImageServer(make_ctx()).mcp) as client:
+        result = await client.call_tool("edit_image", {"image": str(source), "prompt": "blue"})
+    text = text_of(result)
+    assert "edit_image again" in text
+    assert "generate_image" not in text and "generated" not in text
+    assert "20 seconds" in text

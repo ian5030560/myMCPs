@@ -119,7 +119,7 @@ async def test_started_message_names_the_job_and_the_next_call(jobs):
         return []
 
     text = started_message(jobs, "watch_video", "check_video_status", plan(run),
-                           subject="video", work="watched")
+                           subject="video", work="watched", interval=30)
     job_id = jobs.get(text.split("job ")[1].split(".")[0]).id
     assert f"Started job {job_id}. The video is being watched" in text
     assert f'check_video_status(job_id="{job_id}")' in text and "30 seconds" in text
@@ -134,8 +134,10 @@ async def test_started_message_for_a_repeat_points_at_the_existing_job(jobs):
         await gate.wait()
         return []
 
-    first = started_message(jobs, "t", "check_t", plan(run), subject="video", work="watched")
-    second = started_message(jobs, "t", "check_t", plan(run), subject="video", work="watched")
+    first = started_message(jobs, "t", "check_t", plan(run), 
+            subject="video", work="watched", interval=30)
+    second = started_message(jobs, "t", "check_t", plan(run), 
+            subject="video", work="watched", interval=30)
     assert "nothing new was sent" in second and "Started job" in first
     gate.set()
     await jobs.settle()

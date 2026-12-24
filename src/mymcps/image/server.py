@@ -5,7 +5,7 @@ from typing import Literal
 
 from mymcps.core import previews
 from mymcps.core.abilities import PRODUCES_IMAGES
-from mymcps.core.jobs import JobManager, Plan, StatusWording
+from mymcps.core.jobs import JobManager, Plan, StatusWording, started_message
 from mymcps.core.server import BaseMediaServer
 from mymcps.core.spec import Purpose, SectionField, ServerSpec
 
@@ -22,16 +22,10 @@ _MASK_RULE = ("Mask rule: a black-and-white image the same shape as `image`; "
               "WHITE = area to change, BLACK = keep.")
 
 
-def _begin(jobs: JobManager, tool: str, plan: Plan) -> str:
-    """Start the job, or point at the one that already serves the same request."""
-    job, existing = jobs.begin(tool, plan)
-    head = (f"The same request is already job {job.id} ({job.status}); nothing new was sent."
-            if existing else
-            f"Started job {job.id}. The image is being generated in the background; this "
-            "usually takes tens of seconds and sometimes a few minutes.")
-    return (f'{head}\nNext: call check_generation_status(job_id="{job.id}"), waiting about '
-            "20 seconds between calls. Do NOT call generate_image again for the same image: "
-            "that is billed twice.")
+def _started(jobs: JobManager, tool: str, plan: Plan, work: str) -> str:
+    return started_message(jobs, tool, "check_generation_status", plan, subject="image",
+                           work=work, interval=_STATUS.interval,
+                           takes="this usually takes tens of seconds and sometimes a few minutes")
 
 
 class ImageServer(BaseMediaServer):
@@ -76,7 +70,7 @@ class ImageServer(BaseMediaServer):
             """
             plan = generator.prepare(prompt, model=model, n=n, size=size, quality=quality,
                                      output_dir=output_dir)
-            return _begin(ctx.jobs, "generate_image", plan)
+            return _started(ctx.jobs, "generate_image", plan, "generated")
 
         @self.mcp.tool()
         async def check_generation_status(job_id: str) -> list:
@@ -127,7 +121,7 @@ class ImageServer(BaseMediaServer):
             """
             plan = await editor.prepare(image, prompt, mask=mask, references=references,
                                         model=model, n=n, size=size, output_dir=output_dir)
-            return _begin(ctx.jobs, "edit_image", plan)
+            return _started(ctx.jobs, "edit_image", plan, "edited")
 
         if StabilityEditor.available(ctx):
             self._register_stability(StabilityEditor(ctx))

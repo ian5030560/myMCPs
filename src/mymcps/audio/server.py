@@ -63,7 +63,8 @@ class AudioServer(BaseMediaServer):
             plan = await transcriber.plan(path, start=start, end=end, language=language,
                                           timestamps=timestamps, model=model)
             return started_message(ctx.jobs, "transcribe_audio", "check_audio_status", plan,
-                                   subject="recording", work="transcribed")
+                                   subject="recording", work="transcribed",
+                                   interval=_STATUS.interval)
 
         @self.mcp.tool()
         async def check_audio_status(job_id: str) -> list:
@@ -107,7 +108,8 @@ class AudioServer(BaseMediaServer):
             plan = await listener.plan(path, prompt, start=start, end=end,
                                        timestamps=timestamps, model=model)
             return started_message(ctx.jobs, "listen_audio", "check_audio_status", plan,
-                                   subject="recording", work="listened to")
+                                   subject="recording", work="listened to",
+                                   interval=_STATUS.interval)
 
 
 main = AudioServer.main

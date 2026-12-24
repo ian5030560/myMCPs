@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `edit_image` now tells the agent not to call `edit_image` again while its job runs. Its reply
+  used to name `generate_image` and say the image was being generated.
+
 ### Removed
 
 - The error for a config file that still uses the old server sections (`[image_gen]`,

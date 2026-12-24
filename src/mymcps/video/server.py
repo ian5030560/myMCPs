@@ -64,7 +64,7 @@ class VideoServer(BaseMediaServer):
             plan = await watcher.plan(source, prompt, start=start, end=end,
                                       timestamps=timestamps, model=model)
             return started_message(ctx.jobs, "watch_video", "check_video_status", plan,
-                                   subject="video", work="watched")
+                                   subject="video", work="watched", interval=_STATUS.interval)
 
         @self.mcp.tool()
         async def check_video_status(job_id: str) -> list:

@@ -79,17 +79,18 @@ class StatusWording:
 
 
 def started_message(jobs: JobManager, tool: str, status_tool: str, plan: Plan, *,
-                    subject: str, work: str) -> str:
-    """A text tool's immediate answer: start the job, or point at the one that already serves the
+                    subject: str, work: str, interval: int, takes: str | None = None) -> str:
+    """A tool's immediate answer: start the job, or point at the one that already serves the
     same request. ``subject`` is what is worked on ("recording"), ``work`` what is done to it
-    ("transcribed")."""
+    ("transcribed"). ``interval`` is the seconds to wait between status calls; ``takes`` says how
+    long the work lasts, when the default wording does not fit."""
     job, existing = jobs.begin(tool, plan)
     head = (f"The same request is already job {job.id} ({job.status}); nothing new was sent."
             if existing else
-            f"Started job {job.id}. The {subject} is being {work} in the background; a long "
-            f"{subject} can take several minutes.")
+            f"Started job {job.id}. The {subject} is being {work} in the background; "
+            f"{takes or f'a long {subject} can take several minutes'}.")
     return (f'{head}\nNext: call {status_tool}(job_id="{job.id}"), waiting about '
-            f"30 seconds between calls. Do NOT call {tool} again with the same arguments: "
+            f"{interval} seconds between calls. Do NOT call {tool} again with the same arguments: "
             "that is billed twice.")
 
 
