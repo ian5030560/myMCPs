@@ -9,7 +9,8 @@ import pytest
 
 from mymcps.core.jobs import Job, JobManager, Plan, StatusWording, saved_text, started_message
 
-IMAGE = StatusWording(noun="image", plural="images", interval=20)
+IMAGE = StatusWording("check_generation_status", noun="image", plural="images", interval=20)
+VIDEO = StatusWording("check_video_status", noun="answer", plural="answers", interval=30)
 FOLDER = Path("C:/out")
 
 
@@ -106,8 +107,8 @@ def test_an_unknown_job_points_at_the_output_folder(jobs):
 
 
 def test_the_noun_and_interval_come_from_the_server(jobs):
-    audio = StatusWording(noun="transcript or answer", plural="transcripts or answers",
-                          interval=30)
+    audio = StatusWording("check_audio_status", noun="transcript or answer", 
+                          plural="transcripts or answers", interval=30)
     reply = jobs.report("0123456789ab", folder=FOLDER, wording=audio, completed=completed)
     assert "If the transcript or answer is still wanted" in reply[0]
 
@@ -118,8 +119,8 @@ async def test_started_message_names_the_job_and_the_next_call(jobs):
     async def run():
         return []
 
-    text = started_message(jobs, "watch_video", "check_video_status", plan(run),
-                           subject="video", work="watched", interval=30)
+    text = started_message(jobs, "watch_video", plan(run), VIDEO,
+                           subject="video", work="watched")
     job_id = jobs.get(text.split("job ")[1].split(".")[0]).id
     assert f"Started job {job_id}. The video is being watched" in text
     assert f'check_video_status(job_id="{job_id}")' in text and "30 seconds" in text
@@ -134,10 +135,8 @@ async def test_started_message_for_a_repeat_points_at_the_existing_job(jobs):
         await gate.wait()
         return []
 
-    first = started_message(jobs, "t", "check_t", plan(run), 
-            subject="video", work="watched", interval=30)
-    second = started_message(jobs, "t", "check_t", plan(run), 
-            subject="video", work="watched", interval=30)
+    first = started_message(jobs, "t", plan(run), VIDEO, subject="video", work="watched")
+    second = started_message(jobs, "t", plan(run), VIDEO, subject="video", work="watched")
     assert "nothing new was sent" in second and "Started job" in first
     gate.set()
     await jobs.settle()
@@ -155,3 +154,11 @@ def test_saved_text_says_so_when_the_file_cannot_be_read(tmp_path):
     job = Job("a", "t", "f", 0.0, "completed", paths=[str(missing)])
     [text] = saved_text(job, "answer")
     assert text.startswith(f"The answer was saved to {missing}, but it cannot be read now")
+
+
+def test_document_writes_the_interval_into_a_tools_description():
+    @IMAGE.document
+    def tool():
+        """Call {other} about every {interval} seconds."""
+
+    assert tool.__doc__ == "Call {other} about every 20 seconds."

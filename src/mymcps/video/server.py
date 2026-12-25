@@ -13,7 +13,7 @@ from .watcher import Watcher
 
 WATCHES_VIDEO = Need("a chat model that reads video", lambda a: CHAT in a and VIDEO_INPUT in a)
 
-_STATUS = StatusWording(noun="answer", plural="answers (.txt)", interval=30)
+_STATUS = StatusWording("check_video_status", noun="answer", plural="answers (.txt)", interval=30)
 
 
 class VideoServer(BaseMediaServer):
@@ -29,8 +29,8 @@ class VideoServer(BaseMediaServer):
         "Understand videos. `source` is a local path or an http(s) URL of a video file (not a "
         "web page). `start` and `end` take seconds, mm:ss or hh:mm:ss. watch_video runs as a "
         "background job: it answers at once with a job id; call check_video_status about every "
-        "30 seconds until the answer comes back, and never send the same request again while "
-        "waiting.")
+        f"{_STATUS.interval} seconds until the answer comes back, and never send the same "
+        "request again while waiting.")
     default_port = 8702
 
     def register_tools(self) -> None:
@@ -38,6 +38,7 @@ class VideoServer(BaseMediaServer):
         info, frames, watcher = VideoInfo(ctx), FrameExtractor(ctx), Watcher(ctx)
 
         @self.mcp.tool()
+        @_STATUS.document
         async def watch_video(source: str, prompt: str, start: str | float | None = None,
                               end: str | float | None = None, timestamps: bool = False,
                               model: str | None = None) -> str:
@@ -48,8 +49,8 @@ class VideoServer(BaseMediaServer):
             long fails with advice.
 
             Answers at once with a job id; a long video takes minutes. Then call
-            check_video_status(job_id) about every 30 seconds until it reports completed, which
-            returns the full answer and the .txt file it was saved to. Never call watch_video
+            check_video_status(job_id) about every {interval} seconds until it reports completed,
+            which returns the full answer and the .txt file it was saved to. Never call watch_video
             again with the same question while waiting: the same request is recognised for a
             few minutes, but a changed one (another `prompt` too) starts (and bills) a new job.
 
@@ -65,16 +66,17 @@ class VideoServer(BaseMediaServer):
             """
             plan = await watcher.plan(source, prompt, start=start, end=end,
                                       timestamps=timestamps, model=model)
-            return started_message(ctx.jobs, "watch_video", "check_video_status", plan,
-                                   subject="video", work="watched", interval=_STATUS.interval)
+            return started_message(ctx.jobs, "watch_video", plan, _STATUS,
+                                   subject="video", work="watched")
 
         @self.mcp.tool()
+        @_STATUS.document
         async def check_video_status(job_id: str) -> list:
             """Report on a job started by watch_video.
 
             Returns the status (running, completed, failed, interrupted or unknown). A completed
             job comes with the full answer and the path of the .txt file it was saved to. While a
-            job is running, call this again about every 30 seconds; never start the same
+            job is running, call this again about every {interval} seconds; never start the same
             request again.
 
             Args:

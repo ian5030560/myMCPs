@@ -72,26 +72,34 @@ class Job:
 
 @dataclass(frozen=True)
 class StatusWording:
-    """What a server's status tool calls its results and how often the agent should ask."""
+    """A server's status tool: its name, what it calls its results and how often to ask it."""
+    status_tool: str    # "check_generation_status"
     noun: str           # "image": what one job makes
     plural: str         # "images": what to look for in the output folder
     interval: int       # seconds the agent should wait between two status calls
 
+    def document(self, tool: Callable) -> Callable:
+        """Decorator: write the interval where the tool's docstring says ``{interval}``. It goes
+        under ``mcp.tool()``, which reads the docstring as the tool's description."""
+        if tool.__doc__:        # None under ``python -OO``
+            tool.__doc__ = tool.__doc__.replace("{interval}", str(self.interval))
+        return tool
 
-def started_message(jobs: JobManager, tool: str, status_tool: str, plan: Plan, *,
-                    subject: str, work: str, interval: int, takes: str | None = None) -> str:
+
+def started_message(jobs: JobManager, tool: str, plan: Plan, wording: StatusWording, *,
+                    subject: str, work: str, duration_note: str | None = None) -> str:
     """A tool's immediate answer: start the job, or point at the one that already serves the
     same request. ``subject`` is what is worked on ("recording"), ``work`` what is done to it
-    ("transcribed"). ``interval`` is the seconds to wait between status calls; ``takes`` says how
-    long the work lasts, when the default wording does not fit."""
+    ("transcribed"). ``duration_note`` says how long the work lasts, when the default wording does
+    not fit."""
     job, existing = jobs.begin(tool, plan)
     head = (f"The same request is already job {job.id} ({job.status}); nothing new was sent."
             if existing else
             f"Started job {job.id}. The {subject} is being {work} in the background; "
-            f"{takes or f'a long {subject} can take several minutes'}.")
-    return (f'{head}\nNext: call {status_tool}(job_id="{job.id}"), waiting about '
-            f"{interval} seconds between calls. Do NOT call {tool} again with the same arguments: "
-            "that is billed twice.")
+            f"{duration_note or f'a long {subject} can take several minutes'}.")
+    return (f'{head}\nNext: call {wording.status_tool}(job_id="{job.id}"), waiting about '
+            f"{wording.interval} seconds between calls. Do NOT call {tool} again with the same "
+            "arguments: that is billed twice.")
 
 
 def saved_text(job: Job, noun: str = "result") -> list:

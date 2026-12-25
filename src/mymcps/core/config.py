@@ -50,8 +50,9 @@ PROJECT_FORBIDDEN = frozenset({"providers", "max_download_mb"})
 PROJECT_MODEL_FIELDS = frozenset({"model", "provider"})
 
 
-# Names from the earlier layout. They are not accepted any more; an error that meets one says what
-# replaced it, so nothing fails mysteriously.
+# Settings from the earlier layout that belong to no single server. They are not accepted any more;
+# an error that meets one listed here says what replaced it. The core names no server (ADR 0004),
+# so old section and `*_model` names are just unknown.
 LEGACY_NOTE = "Names from the earlier layout are no longer accepted."
 _MOVED = "moved to a provider: define [providers.<name>] and link it with provider = <name>"
 LEGACY_FIELDS = {

@@ -11,8 +11,8 @@ from .transcriber import Transcriber
 HEARS_AUDIO = Need("a chat model that accepts audio", lambda a: CHAT in a and AUDIO_INPUT in a)
 TRANSCRIBES = Need("a model that transcribes speech", lambda a: TRANSCRIPTION in a)
 
-_STATUS = StatusWording(noun="transcript or answer", plural="transcripts and answers (.txt)",
-                        interval=30)
+_STATUS = StatusWording("check_audio_status", noun="transcript or answer",
+                        plural="transcripts and answers (.txt)", interval=30)
 
 
 class AudioServer(BaseMediaServer):
@@ -29,8 +29,8 @@ class AudioServer(BaseMediaServer):
         "seconds, mm:ss or hh:mm:ss, and limit the work to part of the recording. `model` is "
         "an alias from list_models or a LiteLLM string such as openai/whisper-1. "
         "transcribe_audio and listen_audio run as background jobs: each answers at once with a "
-        "job id; call check_audio_status about every 30 seconds until the transcript or answer "
-        "comes back, and never send the same request again while waiting.")
+        f"job id; call check_audio_status about every {_STATUS.interval} seconds until the "
+        "transcript or answer comes back, and never send the same request again while waiting.")
     default_port = 8703
 
     def register_tools(self) -> None:
@@ -38,14 +38,15 @@ class AudioServer(BaseMediaServer):
         transcriber, listener = Transcriber(ctx), Listener(ctx)
 
         @self.mcp.tool()
+        @_STATUS.document
         async def transcribe_audio(path: str, start: str | float | None = None,
                                    end: str | float | None = None, language: str | None = None,
                                    timestamps: bool = False, model: str | None = None) -> str:
             """Transcribe speech in an audio (or video) file to text, as a background job.
 
             Answers at once with a job id; a long recording takes minutes. Then call
-            check_audio_status(job_id) about every 30 seconds until it reports completed, which
-            returns the full transcript and the .txt file it was saved to. Never call
+            check_audio_status(job_id) about every {interval} seconds until it reports completed,
+            which returns the full transcript and the .txt file it was saved to. Never call
             transcribe_audio again for the same recording while waiting: the same request is
             recognised for a few minutes, but a changed one starts (and bills) a new job.
 
@@ -65,17 +66,17 @@ class AudioServer(BaseMediaServer):
             """
             plan = await transcriber.plan(path, start=start, end=end, language=language,
                                           timestamps=timestamps, model=model)
-            return started_message(ctx.jobs, "transcribe_audio", "check_audio_status", plan,
-                                   subject="recording", work="transcribed",
-                                   interval=_STATUS.interval)
+            return started_message(ctx.jobs, "transcribe_audio", plan, _STATUS,
+                                   subject="recording", work="transcribed")
 
         @self.mcp.tool()
+        @_STATUS.document
         async def check_audio_status(job_id: str) -> list:
             """Report on a job started by transcribe_audio or listen_audio.
 
             Returns the status (running, completed, failed, interrupted or unknown). A completed
             job comes with the full text and the path of the .txt file it was saved to. While a
-            job is running, call this again about every 30 seconds; never start the same
+            job is running, call this again about every {interval} seconds; never start the same
             request again.
 
             Args:
@@ -85,6 +86,7 @@ class AudioServer(BaseMediaServer):
                                    wording=_STATUS, completed=saved_text)
 
         @self.mcp.tool()
+        @_STATUS.document
         async def listen_audio(path: str, prompt: str, start: str | float | None = None,
                                end: str | float | None = None, timestamps: bool = False,
                                model: str | None = None) -> str:
@@ -93,8 +95,8 @@ class AudioServer(BaseMediaServer):
             recording is sent in one request and never split, so the answer can span it.
 
             Answers at once with a job id; a long recording takes minutes. Then call
-            check_audio_status(job_id) about every 30 seconds until it reports completed, which
-            returns the full answer and the .txt file it was saved to. Never call listen_audio
+            check_audio_status(job_id) about every {interval} seconds until it reports completed,
+            which returns the full answer and the .txt file it was saved to. Never call listen_audio
             again with the same question while waiting: the same request is recognised for a
             few minutes, but a changed one (another `prompt` too) starts (and bills) a new job.
 
@@ -110,9 +112,8 @@ class AudioServer(BaseMediaServer):
             """
             plan = await listener.plan(path, prompt, start=start, end=end,
                                        timestamps=timestamps, model=model)
-            return started_message(ctx.jobs, "listen_audio", "check_audio_status", plan,
-                                   subject="recording", work="listened to",
-                                   interval=_STATUS.interval)
+            return started_message(ctx.jobs, "listen_audio", plan, _STATUS,
+                                   subject="recording", work="listened to")
 
 
 main = AudioServer.main

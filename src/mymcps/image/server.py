@@ -18,16 +18,16 @@ Operation = Literal[tuple(OPERATIONS)]  # type: ignore[valid-type]
 
 PRODUCES_IMAGES = Need("a model that produces images", lambda a: IMAGE_OUTPUT in a)
 
-_STATUS = StatusWording(noun="image", plural="images", interval=20)
+_STATUS = StatusWording("check_generation_status", noun="image", plural="images", interval=20)
 
 _MASK_RULE = ("Mask rule: a black-and-white image the same shape as `image`; "
               "WHITE = area to change, BLACK = keep.")
 
 
 def _started(jobs: JobManager, tool: str, plan: Plan, work: str) -> str:
-    return started_message(jobs, tool, "check_generation_status", plan, subject="image",
-                           work=work, interval=_STATUS.interval,
-                           takes="this usually takes tens of seconds and sometimes a few minutes")
+    return started_message(
+        jobs, tool, plan, _STATUS, subject="image", work=work,
+        duration_note="this usually takes tens of seconds and sometimes a few minutes")
 
 
 class ImageServer(BaseMediaServer):
@@ -51,15 +51,17 @@ class ImageServer(BaseMediaServer):
         outputs = ctx.outputs
 
         @self.mcp.tool()
+        @_STATUS.document
         async def generate_image(prompt: str, model: str | None = None, n: int = 1,
                                  size: str | None = None, quality: str | None = None,
                                  output_dir: str | None = None) -> list:
             """Generate image(s) from a text prompt, as a background job.
 
             Answers at once with a job id; the image takes tens of seconds to a few minutes.
-            Then call check_generation_status(job_id) about every 20 seconds until it reports
-            completed. Never call generate_image again for the same image: the same request is
-            recognised for a few minutes, but a changed prompt starts (and bills) a new job.
+            Then call check_generation_status(job_id) about every {interval} seconds until it
+            reports completed. Never call generate_image again for the same image: the same
+            request is recognised for a few minutes, but a changed prompt starts (and bills) a new
+            job.
 
             Args:
                 prompt: What to draw.
@@ -75,12 +77,13 @@ class ImageServer(BaseMediaServer):
             return _started(ctx.jobs, "generate_image", plan, "generated")
 
         @self.mcp.tool()
+        @_STATUS.document
         async def check_generation_status(job_id: str) -> list:
             """Report on an image job started by generate_image or edit_image.
 
             Returns the status (running, completed, failed, interrupted or unknown). Completed
             jobs come with the saved paths and a preview of each image. While a job is running,
-            call this again about every 20 seconds; never start the same image again.
+            call this again about every {interval} seconds; never start the same image again.
 
             Args:
                 job_id: The job id from generate_image or edit_image.

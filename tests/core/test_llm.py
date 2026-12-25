@@ -1,4 +1,4 @@
-import re
+import ast
 import subprocess
 import sys
 from pathlib import Path
@@ -210,11 +210,30 @@ def test_real_litellm_import_is_silent_on_stdout():
     assert r.stdout == ""
 
 
+def _called_functions() -> set[str]:
+    """The LiteLLM functions named in the callbacks handed to ``llm.call``, anywhere in the
+    package, whatever the callback's parameter is called."""
+    names: set[str] = set()
+    for path in Path(mymcps.__file__).parent.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "call"
+                    and ast.unparse(node.func.value).endswith("llm")):
+                continue
+            callback = node.args[1]
+            assert isinstance(callback, ast.Lambda), f"{path}: write the callback as a lambda"
+            bound = callback.args.args[0].arg
+            found = {part.attr for part in ast.walk(callback.body)
+                     if isinstance(part, ast.Attribute) and isinstance(part.value, ast.Name)
+                     and part.value.id == bound}
+            assert found, f"{path}: no LiteLLM function found in the callback"
+            names |= found
+    return names
+
+
 def test_every_litellm_function_the_servers_call_exists():
     """A misspelt name would only fail when the tool is used."""
-    source = Path(mymcps.__file__).parent
-    names = {name for path in source.glob("*/*.py")
-             for name in re.findall(r"\blib\.(\w+)\(", path.read_text(encoding="utf-8"))}
+    names = _called_functions()
     assert names == {"aimage_generation", "aimage_edit", "atranscription"}
     code = (f"import sys, litellm; sys.exit(any(not callable(getattr(litellm, n, None)) "
             f"for n in {sorted(names)!r}))")

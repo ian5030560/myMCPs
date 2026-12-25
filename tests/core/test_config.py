@@ -211,9 +211,18 @@ def test_a_section_that_is_not_a_known_server_fails(problems):
     assert "did you mean [image]" in problem
 
 
-def test_an_old_server_name_is_an_unknown_section(problems):
-    [problem] = problems("[image_gen]\ndefault_model = 'x'")
-    assert "[image_gen]" in problem and "unknown section" in problem
+@pytest.mark.parametrize("name", ["image_gen", "video_watch", "audio_listen"])
+def test_an_old_server_name_is_an_unknown_section(problems, name):
+    [problem] = problems(f"[{name}]\ndefault_model = 'x'")
+    assert f"[{name}]" in problem and "unknown section" in problem
+
+
+@pytest.mark.parametrize("field", [
+    "image_model", "video_model", "audio_model", "transcription_model",
+])
+def test_an_old_model_field_is_an_unknown_field(problems, field):
+    [problem] = problems(f"[image]\n{field} = 'x'")
+    assert field in problem and "unknown field" in problem
 
 
 def test_wrong_types_fail_and_name_the_field(problems):

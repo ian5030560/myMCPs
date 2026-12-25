@@ -135,7 +135,7 @@ transcribe_model = "openai/whisper-1"
 **Other**
 59. As a maintainer, I want the Stability tool to appear only when a Stability key is reachable, so that agents never see a tool that cannot work.
 60. As a user running `--http`, I want the docs to state that the server has no authentication and no folder restriction, so that I keep it on localhost or behind an authenticating proxy.
-61. As an existing tester of this unreleased project, I want old names (`[image_gen]`, `MYMCPS_IMAGE_MODEL`, `api_key_env`, `capabilities`, `allowed_dirs`, the `image-gen` command) to fail loudly with the README explaining the new form, so that nothing silently stops working.
+61. As an existing tester of this unreleased project, I want old names (`[image_gen]`, `MYMCPS_IMAGE_MODEL`, `api_key_env`, `capabilities`, `allowed_dirs`, the `image-gen` command) to fail loudly, so that nothing silently stops working. (Updated: settings no single server owns also say what replaced them; old section and model names are reported as unknown.)
 
 ## Implementation Decisions
 
